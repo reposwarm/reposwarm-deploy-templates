@@ -1,6 +1,6 @@
 # RepoSwarm — CloudFormation Templates
 
-> ⚠️ **Status: Placeholder** — Community contributions welcome!
+> ⚠️ **Status: Planned** — not deployable yet. Use the [Terraform ECS template](../terraform/aws-ecs/) today. Community contributions welcome!
 
 This directory contains a basic CloudFormation template that creates foundational resources for RepoSwarm on AWS. It's intended as a starting point, not a complete deployment.
 

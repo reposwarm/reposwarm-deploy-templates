@@ -64,11 +64,17 @@ resource "aws_db_instance" "temporal" {
   backup_retention_period   = 7
   deletion_protection       = var.rds_deletion_protection
   skip_final_snapshot       = false
-  final_snapshot_identifier = "${local.name_prefix}-temporal-final"
+  final_snapshot_identifier = "${local.name_prefix}-temporal-final-${random_id.final_snapshot.hex}"
 
   tags = {
     Name = "${local.name_prefix}-temporal-db"
   }
+}
+
+# Unique per stack, so a later stack with the same name_prefix does not
+# collide with an earlier stack's final snapshot.
+resource "random_id" "final_snapshot" {
+  byte_length = 4
 }
 
 resource "random_password" "rds_password" {

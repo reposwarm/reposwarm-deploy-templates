@@ -16,15 +16,22 @@ allowed_cidrs = ["YOUR.PUBLIC.IP/32"]
 allowed_cidrs = ["203.0.113.0/24"]
 ```
 
+SSH is **closed by default**. To open port 22, set both:
+
+```hcl
+ssh_public_key    = "ssh-ed25519 AAAA..."
+ssh_allowed_cidrs = ["YOUR.PUBLIC.IP/32"]
+```
+
 ## Architecture
 
 ```
 Internet → Nginx (port 80/443)
               ├── /          → UI (Next.js :3000)
-              ├── /v1/*      → API (Node.js :3001)
-              └── /temporal  → Temporal UI (:8080)
+              └── /v1/*      → API (Node.js :3000)
 
 Internal:
+  Temporal UI (127.0.0.1:8080 on the instance; no nginx route, it has no auth)
   Temporal Server (:7233) → Postgres (local container)
   Worker → Temporal + DynamoDB (AWS) + LLM
 ```
@@ -51,9 +58,12 @@ terraform init
 terraform plan
 terraform apply
 
-# 3. Access
+# 3. Access (needs ssh_public_key + ssh_allowed_cidrs, see Security)
 # The output shows the public IP and SSH command
 ssh ubuntu@<IP>
+
+# Temporal UI through an SSH tunnel, then open http://localhost:8080
+ssh -L 8080:127.0.0.1:8080 ubuntu@<IP>
 
 # 4. Check services
 ssh ubuntu@<IP> "cd /opt/reposwarm && docker compose ps"
@@ -67,7 +77,20 @@ ssh ubuntu@<IP> "cd /opt/reposwarm && docker compose ps"
 - **DynamoDB** table for RepoSwarm cache
 - **IAM Instance Profile** with DynamoDB + Secrets Manager access
 - **Secrets Manager** secrets for tokens and keys
-- **Security Group** allowing SSH + HTTP + HTTPS
+- **Security Group** allowing HTTP + HTTPS from `allowed_cidrs` (default: VPC CIDR), and SSH only from `ssh_allowed_cidrs` (default: none)
+
+## Upgrading an existing VM
+
+The compose file and nginx config are written into the instance's user data. Changing them (for example the Temporal image tags) changes the user data, so the next `terraform apply` **stops and starts the instance**. Plan for a short outage.
+
+The apply does not rewrite the files already on disk: the user-data script runs only on the first boot. To move an existing VM to new image tags, update it by hand:
+
+```bash
+ssh ubuntu@<IP>
+cd /opt/reposwarm
+sudo sed -i 's|temporalio/auto-setup:latest|temporalio/auto-setup:1.29.7|; s|temporalio/ui:latest|temporalio/ui:2.60.1|' docker-compose.yml
+sudo docker compose pull && sudo docker compose up -d
+```
 
 ## Services on the VM
 

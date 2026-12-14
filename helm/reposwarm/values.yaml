@@ -48,7 +48,7 @@ postgres:
 temporal:
   image:
     repository: temporalio/auto-setup
-    tag: latest
+    tag: "1.29.7"
   replicas: 1
   postgres:
     host: ""
@@ -69,7 +69,7 @@ temporal:
 temporalUi:
   image:
     repository: temporalio/ui
-    tag: latest
+    tag: "2.60.1"
   replicas: 1
   resources:
     limits:
