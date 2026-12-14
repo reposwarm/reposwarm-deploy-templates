@@ -91,8 +91,10 @@ resource "aws_db_instance" "temporal" {
   identifier = "${local.name_prefix}-temporal"
 
   engine         = "postgres"
-  engine_version = "16.4"
+  engine_version = "16" # major only: RDS picks the default 16.x minor and applies minor upgrades
   instance_class = var.rds_instance_class
+
+  auto_minor_version_upgrade = true
 
   allocated_storage     = var.rds_allocated_storage
   max_allocated_storage = var.rds_allocated_storage * 2

@@ -61,7 +61,8 @@ resource "aws_eks_cluster" "main" {
     subnet_ids              = concat(aws_subnet.public[*].id, aws_subnet.private[*].id)
     security_group_ids      = [aws_security_group.eks_cluster.id]
     endpoint_private_access = true
-    endpoint_public_access  = true
+    endpoint_public_access  = length(var.cluster_public_access_cidrs) > 0
+    public_access_cidrs     = length(var.cluster_public_access_cidrs) > 0 ? var.cluster_public_access_cidrs : null
   }
 
   tags = {
@@ -117,7 +118,7 @@ resource "aws_eks_node_group" "main" {
   subnet_ids      = aws_subnet.private[*].id
 
   instance_types = var.node_instance_types
-  ami_type       = "AL2_ARM_64"
+  ami_type       = var.node_ami_type
   disk_size      = var.node_disk_size
 
   scaling_config {

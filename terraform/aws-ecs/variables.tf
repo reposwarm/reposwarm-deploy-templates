@@ -223,9 +223,14 @@ variable "allowed_cidrs" {
   default     = []
 }
 
-variable "db_password" {
-  description = "RDS Postgres password for Temporal"
+variable "rds_deletion_protection" {
+  description = "Protect the Temporal RDS instance from deletion. Set to false and apply before terraform destroy."
+  type        = bool
+  default     = true
+}
+
+variable "dns_firewall_rule_group_id" {
+  description = "Optional Route 53 Resolver DNS Firewall rule group ID (rslvr-frg-...) from your account to attach to the VPC. Empty (default) attaches none."
   type        = string
-  sensitive   = true
   default     = ""
 }

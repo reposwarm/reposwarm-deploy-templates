@@ -122,11 +122,15 @@ resource "aws_service_discovery_private_dns_namespace" "main" {
   }
 }
 
-# --- DNS Firewall (account-wide domain blocking) ---
+# --- DNS Firewall (optional) ---
+# Attach an existing Route 53 Resolver DNS Firewall rule group from your own
+# account. Off by default.
 
 resource "aws_route53_resolver_firewall_rule_group_association" "dns_block" {
+  count = var.dns_firewall_rule_group_id == "" ? 0 : 1
+
   name                   = "block-rules-${aws_vpc.main.id}"
-  firewall_rule_group_id = "rslvr-frg-a22387ee54d64a58"
+  firewall_rule_group_id = var.dns_firewall_rule_group_id
   vpc_id                 = aws_vpc.main.id
   priority               = 101
 }
