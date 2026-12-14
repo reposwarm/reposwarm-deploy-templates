@@ -11,8 +11,10 @@ updates:
     schedule:
       interval: weekly
     groups:
+      # Minor and patch bumps together; a major bump (e.g. aws 7) gets its own PR.
       terraform-providers:
         patterns: ["*"]
+        update-types: [minor, patch]
 
   - package-ecosystem: github-actions
     directory: /
