@@ -187,15 +187,18 @@ resource "aws_ecs_task_definition" "temporal" {
 
   container_definitions = jsonencode([{
     name      = "temporal"
-    image     = "temporalio/auto-setup:latest"
+    image     = "temporalio/auto-setup:${var.temporal_version}"
     essential = true
 
-    # Fetch the RDS CA bundle for this region, then start as the image would.
-    # The image ships curl; the task has outbound internet (public subnet).
+    # Fetch the RDS CA bundle for this region, optionally check its sha256,
+    # then start as the image would. The image ships curl and sha256sum; the
+    # task has outbound internet (public subnet). Any failure stops the task.
     entryPoint = ["/bin/sh", "-c"]
-    command = [
-      "curl -fsS --retry 5 -o ${local.rds_ca_file} ${local.rds_ca_bundle_url} && exec /etc/temporal/entrypoint.sh autosetup"
-    ]
+    command = [join(" && ", compact([
+      "curl -fsS --retry 5 -o ${local.rds_ca_file} ${local.rds_ca_bundle_url}",
+      var.rds_ca_bundle_sha256 == "" ? "" : "echo '${var.rds_ca_bundle_sha256}  ${local.rds_ca_file}' | sha256sum -c -",
+      "exec /etc/temporal/entrypoint.sh autosetup",
+    ]))]
 
     portMappings = [{
       containerPort = 7233
@@ -278,7 +281,7 @@ resource "aws_ecs_task_definition" "temporal_ui" {
 
   container_definitions = jsonencode([{
     name      = "temporal-ui"
-    image     = "temporalio/ui:latest"
+    image     = "temporalio/ui:${var.temporal_ui_version}"
     essential = true
 
     portMappings = [{

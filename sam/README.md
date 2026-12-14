@@ -1,6 +1,6 @@
 # RepoSwarm — SAM Templates
 
-> ⚠️ **Status: Placeholder** — Community contributions welcome!
+> ⚠️ **Status: Planned** — placeholder only, nothing to deploy yet. Community contributions welcome!
 
 This directory contains a minimal SAM template for potential serverless components of RepoSwarm.
 

@@ -5,15 +5,17 @@ Deploy RepoSwarm on AWS ECS Fargate with Application Load Balancer, RDS Postgres
 ## Architecture
 
 ```
-Internet → ALB (HTTPS) → ECS Fargate
-                            ├── UI (Next.js)          → DynamoDB
-                            ├── API (Node.js)         → DynamoDB + Temporal
-                            ├── Worker (Python)       → DynamoDB + Temporal + LLM
-                            ├── Temporal Server       → RDS Postgres
-                            └── Temporal UI
+Internet → ALB (HTTP/HTTPS) → ECS Fargate
+                                ├── UI (Next.js)          → DynamoDB
+                                ├── API (Node.js)         → DynamoDB + Temporal
+                                └── Worker (Python)       → DynamoDB + Temporal + LLM
+
+Internal only (no ALB route):
+    Temporal Server  → RDS Postgres (TLS, certificate verified)
+    Temporal UI      → temporal-ui.reposwarm.local:8080
 ```
 
-All services run in private subnets with NAT Gateway for outbound internet access. The ALB is the only public-facing resource.
+The ECS tasks run in the **public** subnets with public IPs for outbound internet access (image pulls, the RDS CA bundle download, LLM and git APIs). There is no NAT gateway. Inbound traffic to the tasks is allowed only from the ALB security group and from other tasks. The ALB accepts only `allowed_cidrs` (default: the VPC CIDR).
 
 ## Prerequisites
 
@@ -45,9 +47,8 @@ terraform apply
 
 | Resource | Description |
 |----------|-------------|
-| VPC | 3 public + 3 private subnets across 3 AZs |
-| NAT Gateway | Single NAT (upgrade to per-AZ for HA) |
-| ALB | Public-facing with HTTP/HTTPS listeners |
+| VPC | 3 public + 3 private subnets across 3 AZs (tasks use the public ones; RDS uses the private ones) |
+| ALB | Internet-facing, HTTP/HTTPS listeners, deletion protection on |
 | ECS Cluster | Fargate with Container Insights enabled |
 | RDS Postgres | Temporal's database (encrypted, backed up) |
 | DynamoDB | RepoSwarm cache table (PAY_PER_REQUEST) |
@@ -74,6 +75,13 @@ terraform apply
 | `acm_certificate_arn` | `""` | ACM cert ARN for HTTPS |
 | `rds_instance_class` | `db.t4g.medium` | RDS instance size |
 | `rds_multi_az` | `false` | Enable Multi-AZ for RDS |
+| `allowed_cidrs` | `[]` | Who may reach the ALB; `[]` = VPC CIDR only |
+| `alb_deletion_protection` | `true` | Protect the ALB from deletion (see Teardown) |
+| `rds_deletion_protection` | `true` | Protect the RDS instance from deletion (see Teardown) |
+| `dns_firewall_rule_group_id` | `""` | Optional Route 53 DNS Firewall rule group from your account |
+| `temporal_version` | `1.29.7` | `temporalio/auto-setup` image tag |
+| `temporal_ui_version` | `2.60.1` | `temporalio/ui` image tag |
+| `rds_ca_bundle_sha256` | `""` | Optional sha256 pin for the RDS CA bundle (see below) |
 | `api_desired_count` | `2` | Number of API tasks |
 | `worker_desired_count` | `2` | Number of worker tasks |
 | `ui_desired_count` | `2` | Number of UI tasks |
@@ -121,8 +129,36 @@ resource "aws_appautoscaling_policy" "api_cpu" {
 
 ### High Availability
 - Set `rds_multi_az = true` for RDS
-- Add NAT Gateways per AZ (modify `vpc.tf`)
 - Increase `*_desired_count` for services
+
+## Temporal UI access
+
+The Temporal UI has no authentication, so it is not routed through the ALB. It listens only inside the VPC at `http://temporal-ui.reposwarm.local:8080` (the `temporal_ui_url` output). To open it:
+
+1. Get a shell or tunnel into the VPC: a VPN, or a small bastion EC2 instance in one of the template's subnets.
+2. From a bastion with the SSM agent and an instance profile with `AmazonSSMManagedInstanceCore`, forward the port to your machine:
+
+   ```bash
+   aws ssm start-session --target <bastion-instance-id> \
+     --document-name AWS-StartPortForwardingSessionToRemoteHost \
+     --parameters '{"host":["temporal-ui.reposwarm.local"],"portNumber":["8080"],"localPortNumber":["8080"]}'
+   ```
+
+3. Open `http://localhost:8080`.
+
+The bastion's security group must be allowed into the tasks' security group on port 8080 (add that rule yourself; the template allows 8080 only between tasks).
+
+## Database TLS
+
+Temporal connects to RDS over TLS and verifies the server certificate. At start, the Temporal task downloads the regional bundle from `https://truststore.pki.rds.amazonaws.com/<region>/<region>-bundle.pem`. If the download fails, the task stops; it never falls back to unverified TLS.
+
+To also pin the bundle's content, set `rds_ca_bundle_sha256`:
+
+```bash
+curl -fsS https://truststore.pki.rds.amazonaws.com/us-east-1/us-east-1-bundle.pem | sha256sum
+```
+
+With a pin set, the task refuses to start if the downloaded bundle differs. AWS adds CAs to the bundle from time to time; when that happens, update the pin.
 
 ### Custom Domain
 1. Create an ACM certificate for your domain
@@ -134,11 +170,14 @@ The API, Worker, and UI tasks use ARM64 (Graviton) by default for better price/p
 
 ## Teardown
 
+The ALB and RDS have deletion protection, so `terraform destroy` alone fails. Turn it off first, then destroy:
+
 ```bash
-terraform destroy
+terraform apply -var alb_deletion_protection=false -var rds_deletion_protection=false
+terraform destroy -var alb_deletion_protection=false -var rds_deletion_protection=false
 ```
 
-> **Note:** RDS has deletion protection and a final snapshot. You may need to disable deletion protection first.
+RDS keeps a final snapshot named `<prefix>-temporal-final-<random>`. Delete it by hand when you no longer need it.
 
 ## Cost Estimate
 
@@ -146,7 +185,7 @@ Approximate monthly costs (us-east-1, minimal configuration):
 
 | Resource | Estimate |
 |----------|----------|
-| NAT Gateway | ~$32 + data transfer |
+| Public IPv4 addresses (one per task) | ~$3.60 each |
 | ALB | ~$16 + LCU charges |
 | ECS Fargate (all services) | ~$100-200 |
 | RDS (db.t4g.medium) | ~$55 |

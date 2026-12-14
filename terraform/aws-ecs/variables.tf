@@ -223,6 +223,29 @@ variable "allowed_cidrs" {
   default     = []
 }
 
+variable "temporal_version" {
+  description = "temporalio/auto-setup image tag (Temporal server). Stay on one minor when upgrading an existing deployment."
+  type        = string
+  default     = "1.29.7"
+}
+
+variable "temporal_ui_version" {
+  description = "temporalio/ui image tag"
+  type        = string
+  default     = "2.60.1"
+}
+
+variable "rds_ca_bundle_sha256" {
+  description = "Optional sha256 of the regional RDS CA bundle. When set, the Temporal task refuses to start if the downloaded bundle differs. Empty (default) skips the check. AWS can update the bundle, so a pinned hash needs updating then."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.rds_ca_bundle_sha256 == "" || can(regex("^[0-9a-f]{64}$", var.rds_ca_bundle_sha256))
+    error_message = "rds_ca_bundle_sha256 must be empty or 64 lowercase hex characters."
+  }
+}
+
 variable "alb_deletion_protection" {
   description = "Protect the ALB from deletion. Set to false and apply before terraform destroy."
   type        = bool

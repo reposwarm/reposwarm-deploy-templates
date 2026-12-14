@@ -27,7 +27,10 @@ Internet → Ingress Controller → K8s Services
 ```bash
 # 1. Configure
 cp terraform.tfvars.example terraform.tfvars
-# Edit with your values
+# Edit with your values. Set cluster_public_access_cidrs to the CIDRs that
+# may reach the EKS API (Terraform's Helm step and kubectl use it), for
+# example ["YOUR.PUBLIC.IP/32"]. [] keeps the endpoint VPC-only, which then
+# needs Terraform to run from inside the VPC (VPN or bastion).
 
 # 2. Deploy infrastructure + Helm chart
 terraform init
@@ -44,7 +47,7 @@ kubectl get pods -n reposwarm
 ## What Gets Created
 
 - **VPC** with public/private subnets (EKS-tagged)
-- **EKS Cluster** with managed ARM64 node group (t4g.large)
+- **EKS Cluster** (Kubernetes 1.37 by default) with a managed ARM64 node group (t4g.large, AL2023). The API endpoint is reachable only from `cluster_public_access_cidrs`.
 - **RDS Postgres** for Temporal (encrypted, backed up)
 - **DynamoDB** table for RepoSwarm cache
 - **IRSA Roles** for API, Worker, and UI pods
@@ -59,6 +62,18 @@ Each service gets its own IAM role via IRSA:
 | API | `reposwarm-prod-api-irsa` | DynamoDB read/write |
 | Worker | `reposwarm-prod-worker-irsa` | DynamoDB read/write + Bedrock (optional) |
 | UI | `reposwarm-prod-ui-irsa` | DynamoDB read-only |
+
+## Upgrading Kubernetes
+
+EKS upgrades one minor version at a time. Raise `kubernetes_version` by one minor per `terraform apply`. Each step upgrades the control plane, then the node group follows it. AL2 nodes (`node_ami_type = "AL2_ARM_64"`) stop at 1.32; move to the default AL2023 before going past it.
+
+## Temporal UI access
+
+The Temporal UI has no authentication and is not in the Ingress. Reach it with a port-forward:
+
+```bash
+kubectl port-forward svc/reposwarm-temporal-ui 8080:8080 -n reposwarm
+```
 
 ## Using an Existing Cluster
 
@@ -90,3 +105,5 @@ helm install aws-load-balancer-controller eks/aws-load-balancer-controller \
 ```bash
 terraform destroy
 ```
+
+RDS keeps a final snapshot named `<prefix>-temporal-final-<random>`. Delete it by hand when you no longer need it.
