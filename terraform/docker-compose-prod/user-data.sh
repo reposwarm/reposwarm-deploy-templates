@@ -44,28 +44,35 @@ cd /opt/reposwarm
 # --- Fetch secrets from Secrets Manager ---
 echo ">>> Fetching secrets..."
 
+# Fail the boot on a secret read error instead of writing an empty value.
+# Retries cover IAM instance-profile propagation right after launch.
+get_secret() {
+  for _ in 1 2 3 4 5 6; do
+    if aws secretsmanager get-secret-value \
+      --secret-id "$1" \
+      --region "${aws_region}" \
+      --query SecretString --output text; then
+      return 0
+    fi
+    sleep 10
+  done
+  echo "ERROR: could not read secret $1" >&2
+  return 1
+}
+
 API_TOKEN=""
 if [ -n "${api_token_secret}" ]; then
-  API_TOKEN=$(aws secretsmanager get-secret-value \
-    --secret-id "${api_token_secret}" \
-    --region "${aws_region}" \
-    --query SecretString --output text 2>/dev/null || echo "")
+  API_TOKEN=$(get_secret "${api_token_secret}")
 fi
 
 GITHUB_TOKEN=""
 if [ -n "${github_token_secret}" ]; then
-  GITHUB_TOKEN=$(aws secretsmanager get-secret-value \
-    --secret-id "${github_token_secret}" \
-    --region "${aws_region}" \
-    --query SecretString --output text 2>/dev/null || echo "")
+  GITHUB_TOKEN=$(get_secret "${github_token_secret}")
 fi
 
 ANTHROPIC_KEY=""
 if [ -n "${anthropic_secret}" ]; then
-  ANTHROPIC_KEY=$(aws secretsmanager get-secret-value \
-    --secret-id "${anthropic_secret}" \
-    --region "${aws_region}" \
-    --query SecretString --output text 2>/dev/null || echo "")
+  ANTHROPIC_KEY=$(get_secret "${anthropic_secret}")
 fi
 
 # --- Write .env file ---

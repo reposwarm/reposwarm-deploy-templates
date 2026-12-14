@@ -30,6 +30,8 @@ locals {
 
 # --- Data Sources ---
 
+data "aws_caller_identity" "current" {}
+
 data "aws_ami" "ubuntu" {
   most_recent = true
   owners      = ["099720109477"] # Canonical
@@ -62,9 +64,13 @@ resource "aws_vpc" "main" {
   }
 }
 
+# Optional: attach an existing Route 53 Resolver DNS Firewall rule group
+# from your own account. Off by default.
 resource "aws_route53_resolver_firewall_rule_group_association" "dns_block" {
+  count = var.dns_firewall_rule_group_id == "" ? 0 : 1
+
   name                   = "block-rules-${aws_vpc.main.id}"
-  firewall_rule_group_id = "rslvr-frg-a22387ee54d64a58"
+  firewall_rule_group_id = var.dns_firewall_rule_group_id
   vpc_id                 = aws_vpc.main.id
   priority               = 101
 }
@@ -113,12 +119,16 @@ resource "aws_security_group" "instance" {
   description = "Security group for RepoSwarm VM"
   vpc_id      = aws_vpc.main.id
 
-  ingress {
-    description = "SSH"
-    from_port   = 22
-    to_port     = 22
-    protocol    = "tcp"
-    cidr_blocks = var.ssh_allowed_cidrs
+  # SSH only when ssh_allowed_cidrs is set (default: no SSH ingress).
+  dynamic "ingress" {
+    for_each = length(var.ssh_allowed_cidrs) > 0 ? [1] : []
+    content {
+      description = "SSH"
+      from_port   = 22
+      to_port     = 22
+      protocol    = "tcp"
+      cidr_blocks = var.ssh_allowed_cidrs
+    }
   }
 
   ingress {
@@ -260,7 +270,7 @@ resource "aws_iam_role_policy" "instance_secrets" {
       Action = [
         "secretsmanager:GetSecretValue"
       ]
-      Resource = "arn:aws:secretsmanager:${var.aws_region}:*:secret:${local.name_prefix}/*"
+      Resource = "arn:aws:secretsmanager:${var.aws_region}:${data.aws_caller_identity.current.account_id}:secret:${local.name_prefix}/*"
     }]
   })
 }
