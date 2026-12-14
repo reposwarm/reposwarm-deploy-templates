@@ -1,0 +1,22 @@
+version: 2
+updates:
+  # Provider versions in each Terraform root (.terraform.lock.hcl + required_providers).
+  # Before merging a Dependabot PR, check each lock still has h1 hashes for all
+  # four platforms; if not, run the README's "Updating provider lock files" step.
+  - package-ecosystem: terraform
+    directories:
+      - /terraform/aws-ecs
+      - /terraform/aws-eks
+      - /terraform/docker-compose-prod
+    schedule:
+      interval: weekly
+    groups:
+      # Minor and patch bumps together; a major bump (e.g. aws 7) gets its own PR.
+      terraform-providers:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

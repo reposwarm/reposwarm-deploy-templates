@@ -130,6 +130,7 @@ resource "aws_appautoscaling_policy" "api_cpu" {
 ### High Availability
 - Set `rds_multi_az = true` for RDS
 - Increase `*_desired_count` for services
+- New stacks get `availability_zone_rebalancing = ENABLED` on the ECS services (the AWS default since aws provider 6); existing stacks keep their current value.
 
 ### Custom Domain
 1. Create an ACM certificate for your domain
