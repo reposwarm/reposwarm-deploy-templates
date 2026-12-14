@@ -120,6 +120,19 @@ terraform init && terraform apply
 
 The Temporal UI has no authentication, so by default no template routes it from the ALB, Ingress or nginx.
 
+## 🔐 Updating provider lock files
+
+Each Terraform root commits its `.terraform.lock.hcl`, and CI runs `terraform init -lockfile=readonly`, so a lock that does not match `required_providers` fails the build. To change a provider version, run this in each root you changed:
+
+```bash
+terraform init -backend=false -upgrade
+terraform providers lock \
+  -platform=linux_amd64 -platform=linux_arm64 \
+  -platform=darwin_amd64 -platform=darwin_arm64
+```
+
+Commit the updated lock file. The second command matters: `init -upgrade` alone records only your own platform's `h1:` hashes. Dependabot opens weekly PRs for provider and GitHub Actions updates (`.github/dependabot.yml`).
+
 ## 📖 Documentation
 
 Each template directory contains its own `README.md` with:
