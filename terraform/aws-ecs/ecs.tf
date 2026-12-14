@@ -39,14 +39,6 @@ resource "aws_security_group" "ecs_tasks" {
   }
 
   ingress {
-    description     = "Temporal UI from ALB"
-    from_port       = 8080
-    to_port         = 8080
-    protocol        = "tcp"
-    security_groups = [aws_security_group.alb.id]
-  }
-
-  ingress {
     description = "Inter-task communication"
     from_port   = 0
     to_port     = 65535
@@ -180,6 +172,11 @@ resource "aws_service_discovery_service" "api" {
 # Temporal Server
 # ============================================================
 
+locals {
+  rds_ca_bundle_url = "https://truststore.pki.rds.amazonaws.com/${var.aws_region}/${var.aws_region}-bundle.pem"
+  rds_ca_file       = "/etc/temporal/config/rds-ca.pem"
+}
+
 resource "aws_ecs_task_definition" "temporal" {
   family                   = "${local.name_prefix}-temporal"
   requires_compatibilities = ["FARGATE"]
@@ -193,6 +190,13 @@ resource "aws_ecs_task_definition" "temporal" {
     image     = "temporalio/auto-setup:latest"
     essential = true
 
+    # Fetch the RDS CA bundle for this region, then start as the image would.
+    # The image ships curl; the task has outbound internet (public subnet).
+    entryPoint = ["/bin/sh", "-c"]
+    command = [
+      "curl -fsS --retry 5 -o ${local.rds_ca_file} ${local.rds_ca_bundle_url} && exec /etc/temporal/entrypoint.sh autosetup"
+    ]
+
     portMappings = [{
       containerPort = 7233
       protocol      = "tcp"
@@ -203,10 +207,17 @@ resource "aws_ecs_task_definition" "temporal" {
       { name = "DB_PORT", value = "5432" },
       { name = "POSTGRES_USER", value = "temporal" },
       { name = "POSTGRES_SEEDS", value = split(":", aws_db_instance.temporal.endpoint)[0] },
+      # Schema setup (auto-setup.sh -> temporal-sql-tool)
       { name = "POSTGRES_TLS_ENABLED", value = "true" },
-      { name = "POSTGRES_TLS_DISABLE_HOST_VERIFICATION", value = "true" },
+      { name = "POSTGRES_TLS_DISABLE_HOST_VERIFICATION", value = "false" },
+      { name = "POSTGRES_TLS_CA_FILE", value = local.rds_ca_file },
+      { name = "POSTGRES_TLS_SERVER_NAME", value = aws_db_instance.temporal.address },
+      # Server persistence (config_template.yaml)
       { name = "SQL_TLS_ENABLED", value = "true" },
       { name = "SQL_TLS", value = "true" },
+      { name = "SQL_CA", value = local.rds_ca_file },
+      { name = "SQL_HOST_VERIFICATION", value = "true" },
+      { name = "SQL_HOST_NAME", value = aws_db_instance.temporal.address },
     ]
 
     secrets = [
@@ -309,12 +320,6 @@ resource "aws_ecs_service" "temporal_ui" {
 
   service_registries {
     registry_arn = aws_service_discovery_service.temporal_ui.arn
-  }
-
-  load_balancer {
-    target_group_arn = aws_lb_target_group.temporal_ui.arn
-    container_name   = "temporal-ui"
-    container_port   = 8080
   }
 
   tags = {

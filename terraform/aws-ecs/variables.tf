@@ -223,6 +223,12 @@ variable "allowed_cidrs" {
   default     = []
 }
 
+variable "alb_deletion_protection" {
+  description = "Protect the ALB from deletion. Set to false and apply before terraform destroy."
+  type        = bool
+  default     = true
+}
+
 variable "rds_deletion_protection" {
   description = "Protect the Temporal RDS instance from deletion. Set to false and apply before terraform destroy."
   type        = bool

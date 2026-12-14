@@ -2,6 +2,8 @@
 # IAM Roles for ECS Tasks
 # --------------------------------------------------
 
+data "aws_caller_identity" "current" {}
+
 # --- ECS Task Execution Role (pulling images, writing logs) ---
 
 resource "aws_iam_role" "ecs_execution" {
@@ -39,11 +41,16 @@ resource "aws_iam_role_policy" "ecs_execution_secrets" {
       Action = [
         "secretsmanager:GetSecretValue"
       ]
-      Resource = [
-        aws_secretsmanager_secret.api_bearer_token.arn,
-        aws_secretsmanager_secret.rds_password.arn,
-        "arn:aws:secretsmanager:${var.aws_region}:*:secret:${local.name_prefix}/*"
-      ]
+      # Only the secrets the task definitions reference.
+      Resource = concat(
+        [
+          aws_secretsmanager_secret.api_bearer_token.arn,
+          aws_secretsmanager_secret.rds_password.arn,
+        ],
+        aws_secretsmanager_secret.github_token[*].arn,
+        aws_secretsmanager_secret.gitlab_token[*].arn,
+        aws_secretsmanager_secret.anthropic_api_key[*].arn,
+      )
     }]
   })
 }
@@ -85,10 +92,7 @@ resource "aws_iam_role_policy" "api_dynamodb" {
         "dynamodb:Query",
         "dynamodb:Scan"
       ]
-      Resource = [
-        aws_dynamodb_table.cache.arn,
-        "${aws_dynamodb_table.cache.arn}/index/*"
-      ]
+      Resource = aws_dynamodb_table.cache.arn
     }]
   })
 }
@@ -130,10 +134,7 @@ resource "aws_iam_role_policy" "worker_dynamodb" {
         "dynamodb:Query",
         "dynamodb:Scan"
       ]
-      Resource = [
-        aws_dynamodb_table.cache.arn,
-        "${aws_dynamodb_table.cache.arn}/index/*"
-      ]
+      Resource = aws_dynamodb_table.cache.arn
     }]
   })
 }
@@ -154,8 +155,7 @@ resource "aws_iam_role_policy" "worker_bedrock" {
       ]
       Resource = [
         "arn:aws:bedrock:*::foundation-model/anthropic.*",
-        "arn:aws:bedrock:*::foundation-model/*",
-        "arn:aws:bedrock:*:*:inference-profile/*"
+        "arn:aws:bedrock:*:${data.aws_caller_identity.current.account_id}:inference-profile/*anthropic.*"
       ]
     }]
   })
@@ -195,10 +195,7 @@ resource "aws_iam_role_policy" "ui_dynamodb" {
         "dynamodb:Query",
         "dynamodb:Scan"
       ]
-      Resource = [
-        aws_dynamodb_table.cache.arn,
-        "${aws_dynamodb_table.cache.arn}/index/*"
-      ]
+      Resource = aws_dynamodb_table.cache.arn
     }]
   })
 }
