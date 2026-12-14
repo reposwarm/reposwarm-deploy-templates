@@ -79,6 +79,19 @@ ssh ubuntu@<IP> "cd /opt/reposwarm && docker compose ps"
 - **Secrets Manager** secrets for tokens and keys
 - **Security Group** allowing HTTP + HTTPS from `allowed_cidrs` (default: VPC CIDR), and SSH only from `ssh_allowed_cidrs` (default: none)
 
+## Upgrading an existing VM
+
+The compose file and nginx config are written into the instance's user data. Changing them (for example the Temporal image tags) changes the user data, so the next `terraform apply` **stops and starts the instance**. Plan for a short outage.
+
+The apply does not rewrite the files already on disk: the user-data script runs only on the first boot. To move an existing VM to new image tags, update it by hand:
+
+```bash
+ssh ubuntu@<IP>
+cd /opt/reposwarm
+sudo sed -i 's|temporalio/auto-setup:latest|temporalio/auto-setup:1.29.7|; s|temporalio/ui:latest|temporalio/ui:2.60.1|' docker-compose.yml
+sudo docker compose pull && sudo docker compose up -d
+```
+
 ## Services on the VM
 
 All services run via Docker Compose with:

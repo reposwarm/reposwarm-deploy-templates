@@ -131,11 +131,19 @@ resource "aws_appautoscaling_policy" "api_cpu" {
 - Set `rds_multi_az = true` for RDS
 - Increase `*_desired_count` for services
 
+### Custom Domain
+1. Create an ACM certificate for your domain
+2. Set `acm_certificate_arn` to the cert ARN
+3. Create a Route 53 alias record pointing to the ALB
+
+### ARM64
+The API, Worker, and UI tasks use ARM64 (Graviton) by default for better price/performance. Temporal and Temporal UI use the default (x86_64) since they're upstream images.
+
 ## Temporal UI access
 
 The Temporal UI has no authentication, so it is not routed through the ALB. It listens only inside the VPC at `http://temporal-ui.reposwarm.local:8080` (the `temporal_ui_url` output). To open it:
 
-1. Get a shell or tunnel into the VPC: a VPN, or a small bastion EC2 instance in one of the template's subnets.
+1. Get a shell or tunnel into the VPC: a VPN, or a small bastion EC2 instance in one of the template's **public** subnets. The private subnets have no NAT and no SSM endpoints, so SSM cannot reach a bastion there.
 2. From a bastion with the SSM agent and an instance profile with `AmazonSSMManagedInstanceCore`, forward the port to your machine:
 
    ```bash
@@ -159,14 +167,6 @@ curl -fsS https://truststore.pki.rds.amazonaws.com/us-east-1/us-east-1-bundle.pe
 ```
 
 With a pin set, the task refuses to start if the downloaded bundle differs. AWS adds CAs to the bundle from time to time; when that happens, update the pin.
-
-### Custom Domain
-1. Create an ACM certificate for your domain
-2. Set `acm_certificate_arn` to the cert ARN
-3. Create a Route 53 alias record pointing to the ALB
-
-### ARM64
-The API, Worker, and UI tasks use ARM64 (Graviton) by default for better price/performance. Temporal and Temporal UI use the default (x86_64) since they're upstream images.
 
 ## Teardown
 
