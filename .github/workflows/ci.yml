@@ -39,7 +39,7 @@ jobs:
         with:
           terraform_wrapper: false
       # No backend and no credentials: this never plans or applies.
-      - run: terraform init -backend=false -input=false
+      - run: terraform init -backend=false -input=false -lockfile=readonly
       - run: terraform validate -no-color
 
   helm:
