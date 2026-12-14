@@ -51,9 +51,21 @@ variable "ssh_public_key" {
 }
 
 variable "ssh_allowed_cidrs" {
-  description = "CIDR blocks allowed SSH access"
+  description = "CIDR blocks allowed SSH access. Empty (default) opens no SSH port."
   type        = list(string)
-  default     = ["0.0.0.0/0"]
+  default     = []
+}
+
+variable "allowed_cidrs" {
+  description = "CIDR blocks allowed HTTP/HTTPS access. Empty (default) keeps access inside the VPC CIDR."
+  type        = list(string)
+  default     = []
+}
+
+variable "dns_firewall_rule_group_id" {
+  description = "Optional Route 53 Resolver DNS Firewall rule group ID (rslvr-frg-...) from your account to attach to the VPC. Empty (default) attaches none."
+  type        = string
+  default     = ""
 }
 
 variable "api_bearer_token" {

@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fmt:
+    name: terraform fmt
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+      - run: terraform fmt -check -recursive -diff terraform
+
+  validate:
+    name: terraform validate (${{ matrix.root }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        root: [aws-ecs, aws-eks, docker-compose-prod]
+    defaults:
+      run:
+        working-directory: terraform/${{ matrix.root }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+      # No backend and no credentials: this never plans or applies.
+      - run: terraform init -backend=false -input=false
+      - run: terraform validate -no-color
+
+  helm:
+    name: helm lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: azure/setup-helm@v4
+      - run: helm lint helm/reposwarm
+
+  ci:
+    name: CI
+    if: always()
+    needs: [fmt, validate, helm]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Gate
+        run: |
+          for r in "${{ needs.fmt.result }}" "${{ needs.validate.result }}" "${{ needs.helm.result }}"; do
+            [ "$r" = success ] || { echo "a required job ended: $r"; exit 1; }
+          done
