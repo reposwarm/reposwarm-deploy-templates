@@ -43,9 +43,28 @@ variable "private_subnet_cidrs" {
 # --- EKS ---
 
 variable "kubernetes_version" {
-  description = "Kubernetes version for EKS"
+  description = "Kubernetes version for EKS. EKS upgrades one minor version per apply."
   type        = string
-  default     = "1.29"
+  default     = "1.37"
+}
+
+# No default on purpose: Terraform's helm/kubernetes providers talk to this
+# endpoint, so a private-only endpoint ([]) works only when Terraform runs
+# inside the VPC (bastion, VPN). Typical value: ["YOUR.PUBLIC.IP/32"].
+variable "cluster_public_access_cidrs" {
+  description = "CIDR blocks allowed to reach the EKS API endpoint from the internet. [] makes the endpoint private (VPC only)."
+  type        = list(string)
+
+  validation {
+    condition     = alltrue([for c in var.cluster_public_access_cidrs : can(cidrhost(c, 0))])
+    error_message = "Each entry must be a CIDR block, for example 203.0.113.7/32."
+  }
+}
+
+variable "node_ami_type" {
+  description = "AMI type for the managed node group. EKS ships no AL2 AMIs after Kubernetes 1.32; existing AL2 clusters can set AL2_ARM_64 to keep their nodes until they migrate."
+  type        = string
+  default     = "AL2023_ARM_64_STANDARD"
 }
 
 variable "node_instance_types" {

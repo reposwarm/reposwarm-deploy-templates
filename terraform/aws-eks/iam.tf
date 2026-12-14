@@ -2,6 +2,8 @@
 # IAM Roles for Service Accounts (IRSA)
 # --------------------------------------------------
 
+data "aws_caller_identity" "current" {}
+
 locals {
   oidc_provider_url = replace(aws_eks_cluster.main.identity[0].oidc[0].issuer, "https://", "")
 }
@@ -124,8 +126,7 @@ resource "aws_iam_role_policy" "worker_irsa_bedrock" {
       ]
       Resource = [
         "arn:aws:bedrock:*::foundation-model/anthropic.*",
-        "arn:aws:bedrock:*::foundation-model/*",
-        "arn:aws:bedrock:*:*:inference-profile/*"
+        "arn:aws:bedrock:*:${data.aws_caller_identity.current.account_id}:inference-profile/*anthropic.*"
       ]
     }]
   })
