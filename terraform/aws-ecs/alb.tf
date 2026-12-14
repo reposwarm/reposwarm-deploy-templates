@@ -46,7 +46,7 @@ resource "aws_lb" "main" {
   security_groups    = [aws_security_group.alb.id]
   subnets            = aws_subnet.public[*].id
 
-  enable_deletion_protection = false
+  enable_deletion_protection = var.alb_deletion_protection
 
   tags = {
     Name = "${local.name_prefix}-alb"
@@ -97,28 +97,9 @@ resource "aws_lb_target_group" "ui" {
   }
 }
 
-resource "aws_lb_target_group" "temporal_ui" {
-  name        = "${local.name_prefix}-temporal-ui"
-  port        = 8080
-  protocol    = "HTTP"
-  vpc_id      = aws_vpc.main.id
-  target_type = "ip"
-
-  health_check {
-    path                = "/"
-    healthy_threshold   = 2
-    unhealthy_threshold = 3
-    timeout             = 5
-    interval            = 30
-    matcher             = "200"
-  }
-
-  tags = {
-    Name = "${local.name_prefix}-temporal-ui-tg"
-  }
-}
-
 # --- Listeners ---
+# Temporal UI has no auth, so it is not routed here. It stays internal at
+# temporal-ui.reposwarm.local:8080 (see the temporal_ui_url output).
 
 # HTTP listener — redirect to HTTPS if cert provided, otherwise serve directly
 resource "aws_lb_listener" "http" {
@@ -162,24 +143,6 @@ resource "aws_lb_listener_rule" "http_api" {
   }
 }
 
-resource "aws_lb_listener_rule" "http_temporal_ui" {
-  count = var.acm_certificate_arn == "" ? 1 : 0
-
-  listener_arn = aws_lb_listener.http.arn
-  priority     = 20
-
-  action {
-    type             = "forward"
-    target_group_arn = aws_lb_target_group.temporal_ui.arn
-  }
-
-  condition {
-    path_pattern {
-      values = ["/temporal/*"]
-    }
-  }
-}
-
 # HTTPS listener (only when cert is provided)
 resource "aws_lb_listener" "https" {
   count = var.acm_certificate_arn != "" ? 1 : 0
@@ -210,24 +173,6 @@ resource "aws_lb_listener_rule" "https_api" {
   condition {
     path_pattern {
       values = ["/v1/*"]
-    }
-  }
-}
-
-resource "aws_lb_listener_rule" "https_temporal_ui" {
-  count = var.acm_certificate_arn != "" ? 1 : 0
-
-  listener_arn = aws_lb_listener.https[0].arn
-  priority     = 20
-
-  action {
-    type             = "forward"
-    target_group_arn = aws_lb_target_group.temporal_ui.arn
-  }
-
-  condition {
-    path_pattern {
-      values = ["/temporal/*"]
     }
   }
 }
