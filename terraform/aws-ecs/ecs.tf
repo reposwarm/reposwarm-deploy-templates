@@ -125,6 +125,8 @@ resource "aws_service_discovery_service" "temporal" {
     routing_policy = "MULTIVALUE"
   }
 
+  # failure_threshold is deprecated in aws provider 6 but kept on purpose:
+  # it is ForceNew, so removing it replaces this service on existing stacks.
   health_check_custom_config {
     failure_threshold = 1
   }
@@ -144,6 +146,8 @@ resource "aws_service_discovery_service" "temporal_ui" {
     routing_policy = "MULTIVALUE"
   }
 
+  # failure_threshold is deprecated in aws provider 6 but kept on purpose:
+  # it is ForceNew, so removing it replaces this service on existing stacks.
   health_check_custom_config {
     failure_threshold = 1
   }
@@ -163,6 +167,8 @@ resource "aws_service_discovery_service" "api" {
     routing_policy = "MULTIVALUE"
   }
 
+  # failure_threshold is deprecated in aws provider 6 but kept on purpose:
+  # it is ForceNew, so removing it replaces this service on existing stacks.
   health_check_custom_config {
     failure_threshold = 1
   }
