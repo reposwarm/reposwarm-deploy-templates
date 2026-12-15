@@ -5,17 +5,32 @@ Deploy RepoSwarm on AWS ECS Fargate with Application Load Balancer, RDS Postgres
 ## Architecture
 
 ```
-Internet → ALB (HTTP/HTTPS) → ECS Fargate
-                                ├── UI (Next.js)          → DynamoDB
-                                ├── API (Node.js)         → DynamoDB + Temporal
-                                └── Worker (Python)       → DynamoDB + Temporal + LLM
+Internet → ALB (HTTP/HTTPS) → UI (Next.js)              → DynamoDB + Temporal
+                                 └── /v1/* proxy (adds API token)
+                                       → API (Node.js)    → DynamoDB + Temporal
 
 Internal only (no ALB route):
+    API              → api.reposwarm.local:3000
+    Worker (Python)  → DynamoDB + Temporal + LLM
     Temporal Server  → RDS Postgres (TLS, certificate verified)
     Temporal UI      → temporal-ui.reposwarm.local:8080
 ```
 
-The ECS tasks run in the **public** subnets with public IPs for outbound internet access (image pulls, the RDS CA bundle download, LLM and git APIs). There is no NAT gateway. Inbound traffic to the tasks is allowed only from the ALB security group and from other tasks. The ALB accepts only `allowed_cidrs` (default: the VPC CIDR).
+The ALB sends every path, `/v1/*` included, to the UI. The UI's `/v1` proxy adds the API token on the server side for any request that brings none, so the web page works without the browser holding a token. It refuses writes from other sites in a browser. There is no separate direct route to the API. Tools such as the CLI use the same URL (`<api_url>/v1`); they do not need a token to get in. If they send one, the proxy passes it on and the API checks it.
+
+### Security: the ALB is the only guard
+
+**At the ALB the API token is not checked.** Everyone who can reach the ALB, that is everyone inside `allowed_cidrs`, can:
+
+- read all data (repos, results, settings),
+- start investigation runs, which cost money (LLM calls),
+- create new API tokens,
+- change settings and worker configuration,
+- call the API's service start/stop/restart routes (`/v1/services/...`), which can at least restart the API.
+
+The default `allowed_cidrs = []` allows only the VPC CIDR, so nothing outside the VPC gets in. Keep the list tight: only the addresses of the people who should have full access. The plan refuses any range wider than `/8` (such as `0.0.0.0/0`, `::/0`, or two `/1` halves) unless you set `allow_internet_open_alb = true`. Do not set it: it gives the whole internet full API access. Real sign-in on the web page is not built yet.
+
+The ECS tasks run in the **public** subnets with public IPs for outbound internet access (image pulls, the RDS CA bundle download, LLM and git APIs). There is no NAT gateway. The **private** subnets hold only RDS; their route table has no internet route, so nothing in them can reach the internet. RDS is not publicly accessible. Inbound traffic to the tasks is allowed only from the ALB security group and from other tasks. The ALB accepts only `allowed_cidrs` (default: the VPC CIDR).
 
 ## Prerequisites
 
@@ -76,8 +91,10 @@ terraform apply
 | `rds_instance_class` | `db.t4g.medium` | RDS instance size |
 | `rds_multi_az` | `false` | Enable Multi-AZ for RDS |
 | `allowed_cidrs` | `[]` | Who may reach the ALB; `[]` = VPC CIDR only |
+| `allow_internet_open_alb` | `false` | Allow a range wider than `/8` in `allowed_cidrs`. Dangerous: see Security |
 | `alb_deletion_protection` | `true` | Protect the ALB from deletion (see Teardown) |
 | `rds_deletion_protection` | `true` | Protect the RDS instance from deletion (see Teardown) |
+| `vpc_block_public_access_exclusion` | `false` | Exclude this stack's VPC from VPC Block Public Access (see below) |
 | `dns_firewall_rule_group_id` | `""` | Optional Route 53 DNS Firewall rule group from your account |
 | `temporal_version` | `1.29.7` | `temporalio/auto-setup` image tag |
 | `temporal_ui_version` | `2.60.1` | `temporalio/ui` image tag |
@@ -139,6 +156,16 @@ resource "aws_appautoscaling_policy" "api_cpu" {
 
 ### ARM64
 The API, Worker, and UI tasks use ARM64 (Graviton) by default for better price/performance. Temporal and Temporal UI use the default (x86_64) since they're upstream images.
+
+## VPC Block Public Access
+
+If your account turns on [VPC Block Public Access](https://docs.aws.amazon.com/vpc/latest/userguide/security-vpc-bpa.html) (`block-bidirectional` or `block-ingress`), this stack does not work as is: the tasks cannot reach Secrets Manager, CloudWatch or the image registries, and the ALB gets no traffic. The tasks stop with `ResourceInitializationError`. Check your account:
+
+```bash
+aws ec2 describe-vpc-block-public-access-options --region <region>
+```
+
+If `InternetGatewayBlockMode` is not `off`, set `vpc_block_public_access_exclusion = true`. Terraform then creates one exclusion (`allow-bidirectional`) for this stack's VPC only, and deletes it on destroy. Your account setting and other VPCs stay as they are. If your organization does not allow exclusions, this stack needs another network design (NAT gateway or VPC endpoints) that the template does not provide.
 
 ## Temporal UI access
 

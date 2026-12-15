@@ -223,6 +223,18 @@ variable "allowed_cidrs" {
   default     = []
 }
 
+variable "vpc_block_public_access_exclusion" {
+  description = "Create a VPC Block Public Access exclusion (allow-bidirectional) for this stack's VPC only. Needed when the account blocks public access."
+  type        = bool
+  default     = false
+}
+
+variable "allow_internet_open_alb" {
+  description = "Allow a range wider than /8 (such as 0.0.0.0/0 or ::/0) in allowed_cidrs. DANGER: the API token is not checked at the ALB, so the whole internet would get full API access. Default false."
+  type        = bool
+  default     = false
+}
+
 variable "temporal_version" {
   description = "temporalio/auto-setup image tag (Temporal server). Stay on one minor when upgrading an existing deployment."
   type        = string

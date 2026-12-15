@@ -10,6 +10,9 @@ availability_zones    = ["us-east-1a", "us-east-1b", "us-east-1c"]
 public_subnet_cidrs   = ["10.0.1.0/24", "10.0.2.0/24", "10.0.3.0/24"]
 private_subnet_cidrs  = ["10.0.10.0/24", "10.0.11.0/24", "10.0.12.0/24"]
 
+# Set true if the account uses VPC Block Public Access (see README)
+vpc_block_public_access_exclusion = false
+
 # TLS (optional — leave empty for HTTP-only)
 acm_certificate_arn = ""
 domain_name         = ""

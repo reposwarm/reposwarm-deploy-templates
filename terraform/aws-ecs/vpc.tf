@@ -1,5 +1,5 @@
 # --------------------------------------------------
-# VPC + Subnets + NAT Gateway
+# VPC + Subnets (no NAT gateway)
 # --------------------------------------------------
 
 resource "aws_vpc" "main" {
@@ -19,6 +19,22 @@ resource "aws_internet_gateway" "main" {
 
   tags = {
     Name = "${local.name_prefix}-igw"
+  }
+}
+
+# --- VPC Block Public Access exclusion (optional) ---
+# If the account turns on VPC Block Public Access, the tasks cannot reach the
+# internet and the ALB gets no traffic. This lets this stack's VPC only use
+# its internet gateway again. Off by default.
+
+resource "aws_vpc_block_public_access_exclusion" "main" {
+  count = var.vpc_block_public_access_exclusion ? 1 : 0
+
+  vpc_id                          = aws_vpc.main.id
+  internet_gateway_exclusion_mode = "allow-bidirectional"
+
+  tags = {
+    Name = "${local.name_prefix}-bpa-exclusion"
   }
 }
 
@@ -90,13 +106,13 @@ resource "aws_route_table_association" "public" {
   route_table_id = aws_route_table.public.id
 }
 
+# No default route: the private subnets (RDS only) have no internet path.
 resource "aws_route_table" "private" {
   vpc_id = aws_vpc.main.id
 
-  route {
-    cidr_block = "0.0.0.0/0"
-    gateway_id = aws_internet_gateway.main.id
-  }
+  # route is optional+computed: leaving it out keeps old routes on stacks
+  # built before this change. An explicit empty list removes them.
+  route = []
 
   tags = {
     Name = "${local.name_prefix}-private-rt"

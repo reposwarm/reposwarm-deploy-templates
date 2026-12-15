@@ -419,11 +419,8 @@ resource "aws_ecs_service" "api" {
     registry_arn = aws_service_discovery_service.api.arn
   }
 
-  load_balancer {
-    target_group_arn = aws_lb_target_group.api.arn
-    container_name   = "api"
-    container_port   = 3000
-  }
+  # No load balancer: the ALB sends /v1 to the UI, whose proxy reaches the
+  # API here, at api.reposwarm.local:3000.
 
   tags = {
     Name = "${local.name_prefix}-api-service"
@@ -541,7 +538,9 @@ resource "aws_ecs_task_definition" "ui" {
     }]
 
     environment = [
-      { name = "TEMPORAL_SERVER_URL", value = "http://temporal-ui.reposwarm.local:8080" },
+      # gRPC host:port, used by the UI's trigger and workflow routes.
+      { name = "TEMPORAL_SERVER_URL", value = "temporal.reposwarm.local:7233" },
+      { name = "TEMPORAL_HTTP_URL", value = "http://temporal-ui.reposwarm.local:8080" },
       { name = "AWS_REGION", value = var.aws_region },
       { name = "DYNAMODB_CACHE_TABLE", value = aws_dynamodb_table.cache.name },
       { name = "REPOSWARM_API_URL", value = "http://api.reposwarm.local:3000" },
@@ -587,6 +586,10 @@ resource "aws_ecs_service" "ui" {
     container_name   = "ui"
     container_port   = 3000
   }
+
+  # ECS refuses a target group that no listener uses yet. The UI target group
+  # is the default action of the HTTP listener (no cert) or the HTTPS one.
+  depends_on = [aws_lb_listener.http, aws_lb_listener.https]
 
   tags = {
     Name = "${local.name_prefix}-ui-service"
