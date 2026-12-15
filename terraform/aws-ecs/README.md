@@ -5,17 +5,22 @@ Deploy RepoSwarm on AWS ECS Fargate with Application Load Balancer, RDS Postgres
 ## Architecture
 
 ```
-Internet → ALB (HTTP/HTTPS) → ECS Fargate
-                                ├── UI (Next.js)          → DynamoDB
-                                ├── API (Node.js)         → DynamoDB + Temporal
-                                └── Worker (Python)       → DynamoDB + Temporal + LLM
+Internet → ALB (HTTP/HTTPS) → UI (Next.js)              → DynamoDB + Temporal
+                                 └── /v1/* proxy (adds API token)
+                                       → API (Node.js)    → DynamoDB + Temporal
 
 Internal only (no ALB route):
+    API              → api.reposwarm.local:3000
+    Worker (Python)  → DynamoDB + Temporal + LLM
     Temporal Server  → RDS Postgres (TLS, certificate verified)
     Temporal UI      → temporal-ui.reposwarm.local:8080
 ```
 
-The ECS tasks run in the **public** subnets with public IPs for outbound internet access (image pulls, the RDS CA bundle download, LLM and git APIs). There is no NAT gateway. Inbound traffic to the tasks is allowed only from the ALB security group and from other tasks. The ALB accepts only `allowed_cidrs` (default: the VPC CIDR).
+The ALB sends every path, `/v1/*` included, to the UI. The UI's `/v1` proxy adds the API token on the server side, so the web page works without the browser holding a token. It also refuses writes from other sites. Tools such as the CLI use the same URL (`<api_url>/v1`) with their own `Authorization: Bearer <api_bearer_token>`; the proxy passes that header through unchanged. There is no separate direct route to the API.
+
+Anyone who can reach the ALB can use the web page, and through it the API. Keep `allowed_cidrs` tight.
+
+The ECS tasks run in the **public** subnets with public IPs for outbound internet access (image pulls, the RDS CA bundle download, LLM and git APIs). There is no NAT gateway. The **private** subnets hold only RDS; their route table has no internet route, so nothing in them can reach the internet. RDS is not publicly accessible. Inbound traffic to the tasks is allowed only from the ALB security group and from other tasks. The ALB accepts only `allowed_cidrs` (default: the VPC CIDR).
 
 ## Prerequisites
 
@@ -78,6 +83,7 @@ terraform apply
 | `allowed_cidrs` | `[]` | Who may reach the ALB; `[]` = VPC CIDR only |
 | `alb_deletion_protection` | `true` | Protect the ALB from deletion (see Teardown) |
 | `rds_deletion_protection` | `true` | Protect the RDS instance from deletion (see Teardown) |
+| `vpc_block_public_access_exclusion` | `false` | Exclude this stack's VPC from VPC Block Public Access (see below) |
 | `dns_firewall_rule_group_id` | `""` | Optional Route 53 DNS Firewall rule group from your account |
 | `temporal_version` | `1.29.7` | `temporalio/auto-setup` image tag |
 | `temporal_ui_version` | `2.60.1` | `temporalio/ui` image tag |
@@ -139,6 +145,16 @@ resource "aws_appautoscaling_policy" "api_cpu" {
 
 ### ARM64
 The API, Worker, and UI tasks use ARM64 (Graviton) by default for better price/performance. Temporal and Temporal UI use the default (x86_64) since they're upstream images.
+
+## VPC Block Public Access
+
+If your account turns on [VPC Block Public Access](https://docs.aws.amazon.com/vpc/latest/userguide/security-vpc-bpa.html) (`block-bidirectional` or `block-ingress`), this stack does not work as is: the tasks cannot reach Secrets Manager, CloudWatch or the image registries, and the ALB gets no traffic. The tasks stop with `ResourceInitializationError`. Check your account:
+
+```bash
+aws ec2 describe-vpc-block-public-access-options --region <region>
+```
+
+If `InternetGatewayBlockMode` is not `off`, set `vpc_block_public_access_exclusion = true`. Terraform then creates one exclusion (`allow-bidirectional`) for this stack's VPC only, and deletes it on destroy. Your account setting and other VPCs stay as they are. If your organization does not allow exclusions, this stack needs another network design (NAT gateway or VPC endpoints) that the template does not provide.
 
 ## Temporal UI access
 

@@ -18,7 +18,7 @@ output "alb_zone_id" {
 }
 
 output "api_url" {
-  description = "RepoSwarm API URL"
+  description = "RepoSwarm API base URL for tools: call <api_url>/v1/... with a Bearer token (served through the UI's /v1 proxy)"
   value       = var.acm_certificate_arn != "" ? "https://${aws_lb.main.dns_name}" : "http://${aws_lb.main.dns_name}"
 }
 

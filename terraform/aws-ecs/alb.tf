@@ -55,27 +55,6 @@ resource "aws_lb" "main" {
 
 # --- Target Groups ---
 
-resource "aws_lb_target_group" "api" {
-  name        = "${local.name_prefix}-api"
-  port        = 3000
-  protocol    = "HTTP"
-  vpc_id      = aws_vpc.main.id
-  target_type = "ip"
-
-  health_check {
-    path                = "/v1/health"
-    healthy_threshold   = 2
-    unhealthy_threshold = 3
-    timeout             = 5
-    interval            = 30
-    matcher             = "200"
-  }
-
-  tags = {
-    Name = "${local.name_prefix}-api-tg"
-  }
-}
-
 resource "aws_lb_target_group" "ui" {
   name        = "${local.name_prefix}-ui"
   port        = 3000
@@ -98,6 +77,10 @@ resource "aws_lb_target_group" "ui" {
 }
 
 # --- Listeners ---
+# Every path, /v1/* included, goes to the UI. The UI's own /v1 proxy adds the
+# API token server-side and forwards to api.reposwarm.local:3000, so the
+# browser never needs the token. Tools (the CLI) use the same <alb>/v1 URL
+# with their own Bearer token; the proxy passes it through unchanged.
 # Temporal UI has no auth, so it is not routed here. It stays internal at
 # temporal-ui.reposwarm.local:8080 (see the temporal_ui_url output).
 
@@ -124,25 +107,6 @@ resource "aws_lb_listener" "http" {
   }
 }
 
-# HTTP path-based rules (only when no HTTPS)
-resource "aws_lb_listener_rule" "http_api" {
-  count = var.acm_certificate_arn == "" ? 1 : 0
-
-  listener_arn = aws_lb_listener.http.arn
-  priority     = 10
-
-  action {
-    type             = "forward"
-    target_group_arn = aws_lb_target_group.api.arn
-  }
-
-  condition {
-    path_pattern {
-      values = ["/v1/*"]
-    }
-  }
-}
-
 # HTTPS listener (only when cert is provided)
 resource "aws_lb_listener" "https" {
   count = var.acm_certificate_arn != "" ? 1 : 0
@@ -156,23 +120,5 @@ resource "aws_lb_listener" "https" {
   default_action {
     type             = "forward"
     target_group_arn = aws_lb_target_group.ui.arn
-  }
-}
-
-resource "aws_lb_listener_rule" "https_api" {
-  count = var.acm_certificate_arn != "" ? 1 : 0
-
-  listener_arn = aws_lb_listener.https[0].arn
-  priority     = 10
-
-  action {
-    type             = "forward"
-    target_group_arn = aws_lb_target_group.api.arn
-  }
-
-  condition {
-    path_pattern {
-      values = ["/v1/*"]
-    }
   }
 }
