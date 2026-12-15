@@ -38,10 +38,11 @@ resource "aws_security_group" "alb" {
     create_before_destroy = true
 
     # The ALB reaches the API through the UI proxy, which adds the API token.
-    # So this security group is the only guard: refuse a world-open range.
+    # So this security group is the only guard: refuse any range wider than
+    # /8 (prefix read as a number, so /00 counts as /0; two /1 halves fail too).
     precondition {
-      condition     = var.allow_internet_open_alb || alltrue([for c in var.allowed_cidrs : !endswith(trimspace(c), "/0")])
-      error_message = "allowed_cidrs contains a /0 range (such as 0.0.0.0/0 or ::/0). The API token is not checked at the ALB, so anyone in that range could read all data, start paid runs, create API tokens and change settings. Use narrow ranges, or set allow_internet_open_alb = true if you really mean it."
+      condition     = var.allow_internet_open_alb || alltrue([for c in var.allowed_cidrs : try(tonumber(split("/", trimspace(c))[1]), 0) >= 8])
+      error_message = "allowed_cidrs contains a range wider than /8 (such as 0.0.0.0/0, ::/0 or 0.0.0.0/1). The API token is not checked at the ALB, so anyone in that range could read all data, start paid runs, create API tokens and change settings. Use narrow ranges, or set allow_internet_open_alb = true if you really mean it."
     }
   }
 }

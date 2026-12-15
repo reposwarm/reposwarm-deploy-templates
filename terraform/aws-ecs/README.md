@@ -25,9 +25,10 @@ The ALB sends every path, `/v1/*` included, to the UI. The UI's `/v1` proxy adds
 - read all data (repos, results, settings),
 - start investigation runs, which cost money (LLM calls),
 - create new API tokens,
-- change settings and worker configuration.
+- change settings and worker configuration,
+- call the API's service start/stop/restart routes (`/v1/services/...`), which can at least restart the API.
 
-The default `allowed_cidrs = []` allows only the VPC CIDR, so nothing outside the VPC gets in. Keep the list tight: only the addresses of the people who should have full access. The plan refuses any `/0` range (`0.0.0.0/0`, `::/0`) unless you set `allow_internet_open_alb = true`. Do not set it: it gives the whole internet full API access. Real sign-in on the web page is not built yet.
+The default `allowed_cidrs = []` allows only the VPC CIDR, so nothing outside the VPC gets in. Keep the list tight: only the addresses of the people who should have full access. The plan refuses any range wider than `/8` (such as `0.0.0.0/0`, `::/0`, or two `/1` halves) unless you set `allow_internet_open_alb = true`. Do not set it: it gives the whole internet full API access. Real sign-in on the web page is not built yet.
 
 The ECS tasks run in the **public** subnets with public IPs for outbound internet access (image pulls, the RDS CA bundle download, LLM and git APIs). There is no NAT gateway. The **private** subnets hold only RDS; their route table has no internet route, so nothing in them can reach the internet. RDS is not publicly accessible. Inbound traffic to the tasks is allowed only from the ALB security group and from other tasks. The ALB accepts only `allowed_cidrs` (default: the VPC CIDR).
 
@@ -90,7 +91,7 @@ terraform apply
 | `rds_instance_class` | `db.t4g.medium` | RDS instance size |
 | `rds_multi_az` | `false` | Enable Multi-AZ for RDS |
 | `allowed_cidrs` | `[]` | Who may reach the ALB; `[]` = VPC CIDR only |
-| `allow_internet_open_alb` | `false` | Allow a `/0` range in `allowed_cidrs`. Dangerous: see Security |
+| `allow_internet_open_alb` | `false` | Allow a range wider than `/8` in `allowed_cidrs`. Dangerous: see Security |
 | `alb_deletion_protection` | `true` | Protect the ALB from deletion (see Teardown) |
 | `rds_deletion_protection` | `true` | Protect the RDS instance from deletion (see Teardown) |
 | `vpc_block_public_access_exclusion` | `false` | Exclude this stack's VPC from VPC Block Public Access (see below) |

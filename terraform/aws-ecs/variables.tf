@@ -230,7 +230,7 @@ variable "vpc_block_public_access_exclusion" {
 }
 
 variable "allow_internet_open_alb" {
-  description = "Allow a /0 range (0.0.0.0/0, ::/0) in allowed_cidrs. DANGER: the API token is not checked at the ALB, so the whole internet would get full API access. Default false."
+  description = "Allow a range wider than /8 (such as 0.0.0.0/0 or ::/0) in allowed_cidrs. DANGER: the API token is not checked at the ALB, so the whole internet would get full API access. Default false."
   type        = bool
   default     = false
 }
