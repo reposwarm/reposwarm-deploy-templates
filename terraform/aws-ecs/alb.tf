@@ -36,6 +36,13 @@ resource "aws_security_group" "alb" {
 
   lifecycle {
     create_before_destroy = true
+
+    # The ALB reaches the API through the UI proxy, which adds the API token.
+    # So this security group is the only guard: refuse a world-open range.
+    precondition {
+      condition     = var.allow_internet_open_alb || alltrue([for c in var.allowed_cidrs : !endswith(trimspace(c), "/0")])
+      error_message = "allowed_cidrs contains a /0 range (such as 0.0.0.0/0 or ::/0). The API token is not checked at the ALB, so anyone in that range could read all data, start paid runs, create API tokens and change settings. Use narrow ranges, or set allow_internet_open_alb = true if you really mean it."
+    }
   }
 }
 

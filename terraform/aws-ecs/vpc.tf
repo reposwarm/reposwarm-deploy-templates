@@ -110,6 +110,10 @@ resource "aws_route_table_association" "public" {
 resource "aws_route_table" "private" {
   vpc_id = aws_vpc.main.id
 
+  # route is optional+computed: leaving it out keeps old routes on stacks
+  # built before this change. An explicit empty list removes them.
+  route = []
+
   tags = {
     Name = "${local.name_prefix}-private-rt"
   }
