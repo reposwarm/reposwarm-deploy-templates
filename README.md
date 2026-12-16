@@ -39,7 +39,7 @@ ECS and Helm/EKS run **2 workers** by default (`worker_desired_count` on ECS, `w
 
 **Before you upgrade a worker from an image older than reposwarm a231bdf**, let open runs finish or stop them. Runs that are open while old workers are replaced by new ones fail (in a test on AWS, 6 of 6 such runs failed).
 
-**Today a stopped or replaced worker can stall its runs for about 15 minutes.** The worker keeps taking work until it is killed, and each step it held waits for its 15-minute timeout before it runs again elsewhere. Deploys, scale-in and task restarts all stop workers, so prefer to do them when no run is open.
+**A worker that is stopped hands its work back.** From reposwarm 62d2fdb on (`latest` is at or after it), a worker that gets SIGTERM stops taking work, lets steps in flight run for its grace time, then reports the rest back, so they run again on another worker after a short retry wait. A step that was cut off starts over there (the repo is cloned again). Deploys, scale-in and task restarts send SIGTERM first. A kill without SIGTERM (out of memory, a crash) or an older image still leaves each step it held waiting for its 15-minute timeout. Restarting when no run is open still saves repeated work.
 
 ## 📦 RepoSwarm Services
 
