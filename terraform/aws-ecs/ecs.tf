@@ -476,8 +476,9 @@ resource "aws_ecs_task_definition" "worker" {
     dependsOn = [{ containerName = "wait-for-temporal", condition = "SUCCESS" }]
 
     # Fargate's maximum. ECS sends SIGTERM, then SIGKILL after this many
-    # seconds (default 30). A worker that drains on SIGTERM can finish the
-    # model calls it holds (median 7-9 s each in AWS e2e run 5).
+    # seconds (default 30). The worker image today has no SIGTERM handler, so
+    # this is only extra time before the kill: the worker keeps taking work
+    # until then. It helps once the worker drains on SIGTERM.
     stopTimeout = 120
 
     environment = concat(

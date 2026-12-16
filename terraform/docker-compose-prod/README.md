@@ -143,9 +143,9 @@ This is a single-instance deployment. For scaling:
 - **Vertical:** Change `instance_type` to a larger instance
 - **Horizontal:** Use the [ECS](../aws-ecs/) or [EKS](../aws-eks/) templates
 
-The VM runs 1 worker. `docker compose up --scale worker=N` needs a worker image at or after reposwarm a231bdf (bug R4-5); the compose file uses `ghcr.io/reposwarm/worker:latest`, but a VM keeps the image it last pulled.
+The VM runs 1 worker. `docker compose up --scale worker=N` needs a worker image at or after reposwarm a231bdf; the compose file uses `ghcr.io/reposwarm/worker:latest`, but a VM keeps the image it last pulled.
 
-Before `docker compose pull` moves the worker from an image older than a231bdf, let open runs finish or stop them: runs open across that upgrade fail (bug R5-1). Today a stopped or replaced worker can stall its runs for about 15 minutes (bugs R5-2, R4-3), so restart the worker when no run is open.
+Before `docker compose pull` moves the worker from an image older than a231bdf, let open runs finish or stop them: runs open across that upgrade fail. Today a stopped or replaced worker can stall its runs for about 15 minutes, so restart the worker when no run is open.
 
 ## Teardown
 

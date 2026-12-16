@@ -35,11 +35,11 @@ For local development without restrictions, use `reposwarm new --local` instead 
 
 ## ⚠️ Workers and upgrades
 
-ECS and Helm/EKS run **2 workers** by default (`worker_desired_count` on ECS, `worker.replicas` in Helm/EKS); the compose VM runs 1. More than 1 worker needs a worker image at or after reposwarm a231bdf, which keeps every repo step of a run on the worker that holds its clone. `ghcr.io/reposwarm/worker:latest`, the image these templates use, is at or after it. With an older image and 2 or more workers, runs read no source and fail (bug R4-5).
+ECS and Helm/EKS run **2 workers** by default (`worker_desired_count` on ECS, `worker.replicas` in Helm/EKS); the compose VM runs 1. More than 1 worker needs a worker image at or after reposwarm a231bdf, which keeps every repo step of a run on the worker that holds its clone. `ghcr.io/reposwarm/worker:latest`, the image these templates use, is at or after it. With an older image and 2 or more workers, runs read no source and fail.
 
-**Before you upgrade a worker from an image older than reposwarm a231bdf**, let open runs finish or stop them. Runs that are open while old workers are replaced by new ones fail (bug R5-1: in AWS e2e run 5, 6 of 6 such runs failed).
+**Before you upgrade a worker from an image older than reposwarm a231bdf**, let open runs finish or stop them. Runs that are open while old workers are replaced by new ones fail (in a test on AWS, 6 of 6 such runs failed).
 
-**Today a stopped or replaced worker can stall its runs for about 15 minutes.** The worker keeps taking work until it is killed, and each step it held waits for its 15-minute timeout before it runs again elsewhere (bugs R5-2, R4-3; worker fixes are in progress). Deploys, scale-in and task restarts all stop workers, so prefer to do them when no run is open.
+**Today a stopped or replaced worker can stall its runs for about 15 minutes.** The worker keeps taking work until it is killed, and each step it held waits for its 15-minute timeout before it runs again elsewhere. Deploys, scale-in and task restarts all stop workers, so prefer to do them when no run is open.
 
 ## 📦 RepoSwarm Services
 

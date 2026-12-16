@@ -6,7 +6,7 @@ resource "helm_release" "reposwarm" {
   name      = "reposwarm"
   namespace = "reposwarm"
   chart     = var.helm_chart_path
-  version   = "0.1.0"
+  version   = "0.1.1"
 
   create_namespace = true
 
