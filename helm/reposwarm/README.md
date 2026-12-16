@@ -95,10 +95,16 @@ ingress:
 | Temporal | 1 | Workflow engine |
 | Temporal UI | 1 | Dashboard |
 | API | 2 | Node.js API server |
-| Worker | 1 | Investigation worker. Keep 1 for now (see below) |
+| Worker | 2 | Investigation worker. More than 1 needs a worker image at or after reposwarm a231bdf (see below) |
 | UI | 2 | Next.js dashboard |
 
-> **Keep `worker.replicas: 1` for now.** Runs need all steps on one worker (bug R4-5): with 2 or more worker pods, later steps of a run land on pods without the repo clone, so docs lack source and runs fail. A higher value still deploys, and `helm install`/`upgrade` prints a warning. Do not add a HorizontalPodAutoscaler for the worker. It can go back up once the worker fix ships.
+**Workers.** More than 1 worker pod needs a worker image at or after reposwarm a231bdf: since then every repo step of a run runs on the pod that holds its clone. The default `worker.image.tag: latest` is at or after it; if you pin an older tag, set `worker.replicas: 1` (bug R4-5). Each worker pod has a `wait-for-temporal` init container that waits (up to 10 minutes) until `TEMPORAL_SERVER_URL` takes a connection (bug R3-9), and `worker.terminationGracePeriodSeconds` is 120 (Kubernetes default 30).
+
+**Before you upgrade a worker from an image older than reposwarm a231bdf**, let open runs finish or stop them. Runs that are open while old workers are replaced by new ones fail (bug R5-1: in AWS e2e run 5, 6 of 6 such runs failed).
+
+**Today a stopped or replaced worker can stall its runs for about 15 minutes.** The worker keeps taking work until it is killed, and each step it held waits for its 15-minute timeout before it runs again elsewhere (bugs R5-2, R4-3; worker fixes are in progress). Deploys, scale-in and task restarts all stop workers, so prefer to do them when no run is open.
+
+Do not add a HorizontalPodAutoscaler for the worker: every scale-in stops a pod and can stall runs as above.
 
 ## Uninstall
 

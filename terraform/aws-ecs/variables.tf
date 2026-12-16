@@ -127,19 +127,12 @@ variable "worker_memory" {
 }
 
 variable "worker_desired_count" {
-  description = "Desired number of worker tasks. Keep 1 for now: runs need all steps on one worker."
+  description = "Desired number of worker tasks. More than 1 needs a worker image at or after reposwarm a231bdf."
   type        = number
-  # 1 until the worker fix ships (bug R4-5, "runs need all steps on one worker"):
-  # with 2+ workers a run's steps land on workers without the repo clone, so docs
-  # lack source and runs fail. Raise it again once that worker fix is released.
-  default = 1
-}
-
-check "worker_desired_count_single" {
-  assert {
-    condition     = var.worker_desired_count <= 1
-    error_message = "worker_desired_count is ${var.worker_desired_count}. Until the worker fix for bug R4-5 ships (runs need all steps on one worker), more than 1 worker makes runs read no source and fail. Set worker_desired_count = 1."
-  }
+  # Runs keep all repo steps on the worker that holds the clone since reposwarm
+  # a231bdf (ghcr.io/reposwarm/worker:latest is at or after it). An older worker
+  # image with more than 1 task makes runs read no source and fail (bug R4-5).
+  default = 2
 }
 
 variable "ui_cpu" {

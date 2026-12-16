@@ -21,6 +21,40 @@ spec:
       {{- if .Values.worker.serviceAccount.create }}
       serviceAccountName: {{ include "reposwarm.fullname" . }}-worker
       {{- end }}
+      terminationGracePeriodSeconds: {{ .Values.worker.terminationGracePeriodSeconds }}
+      # Bug R3-9: the worker exits when Temporal does not answer yet and the pod
+      # restarts over and over. Wait (up to 10 min) until TEMPORAL_SERVER_URL
+      # takes a TCP connection, using Python from the worker image.
+      initContainers:
+        - name: wait-for-temporal
+          image: "{{ .Values.worker.image.repository }}:{{ .Values.worker.image.tag }}"
+          envFrom:
+            - configMapRef:
+                name: {{ include "reposwarm.fullname" . }}-config
+          command:
+            - python
+            - -c
+            - |
+              import os, socket, sys, time
+              host, port = os.environ["TEMPORAL_SERVER_URL"].rsplit(":", 1)
+              end = time.time() + 600
+              while True:
+                  try:
+                      socket.create_connection((host, int(port)), 3).close()
+                      print("Temporal is reachable at %s:%s" % (host, port), flush=True)
+                      sys.exit(0)
+                  except OSError as e:
+                      if time.time() > end:
+                          print("Temporal not reachable at %s:%s after 600 s: %s" % (host, port, e), flush=True)
+                          sys.exit(1)
+                      time.sleep(3)
+          resources:
+            requests:
+              memory: 64Mi
+              cpu: 50m
+            limits:
+              memory: 128Mi
+              cpu: 200m
       containers:
         - name: worker
           image: "{{ .Values.worker.image.repository }}:{{ .Values.worker.image.tag }}"

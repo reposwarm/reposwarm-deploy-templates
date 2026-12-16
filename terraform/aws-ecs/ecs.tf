@@ -431,6 +431,28 @@ resource "aws_ecs_service" "api" {
 # Worker Service
 # ============================================================
 
+locals {
+  # Bug R3-9: the worker exits when Temporal's name does not resolve yet, and
+  # ECS restarts it over and over (30 of 35 starts died in AWS e2e run 5). This
+  # waits until TEMPORAL_SERVER_URL takes a TCP connection, for up to 10 min.
+  # It uses Python from the worker image, so it needs no other image.
+  worker_wait_for_temporal = <<-EOT
+    import os, socket, sys, time
+    host, port = os.environ["TEMPORAL_SERVER_URL"].rsplit(":", 1)
+    end = time.time() + 600
+    while True:
+        try:
+            socket.create_connection((host, int(port)), 3).close()
+            print("Temporal is reachable at %s:%s" % (host, port), flush=True)
+            sys.exit(0)
+        except OSError as e:
+            if time.time() > end:
+                print("Temporal not reachable at %s:%s after 600 s: %s" % (host, port, e), flush=True)
+                sys.exit(1)
+            time.sleep(3)
+  EOT
+}
+
 resource "aws_ecs_task_definition" "worker" {
   family                   = "${local.name_prefix}-worker"
   requires_compatibilities = ["FARGATE"]
@@ -449,6 +471,14 @@ resource "aws_ecs_task_definition" "worker" {
     name      = "worker"
     image     = "ghcr.io/reposwarm/worker:latest"
     essential = true
+
+    # Start only after the wait container below has reached Temporal (R3-9).
+    dependsOn = [{ containerName = "wait-for-temporal", condition = "SUCCESS" }]
+
+    # Fargate's maximum. ECS sends SIGTERM, then SIGKILL after this many
+    # seconds (default 30). A worker that drains on SIGTERM can finish the
+    # model calls it holds (median 7-9 s each in AWS e2e run 5).
+    stopTimeout = 120
 
     environment = concat(
       [
@@ -484,6 +514,24 @@ resource "aws_ecs_task_definition" "worker" {
         "awslogs-stream-prefix" = "worker"
       }
     }
+    }, {
+    name      = "wait-for-temporal"
+    image     = "ghcr.io/reposwarm/worker:latest"
+    essential = false
+    command   = ["python", "-c", local.worker_wait_for_temporal]
+
+    environment = [
+      { name = "TEMPORAL_SERVER_URL", value = "temporal.reposwarm.local:7233" },
+    ]
+
+    logConfiguration = {
+      logDriver = "awslogs"
+      options = {
+        "awslogs-group"         = aws_cloudwatch_log_group.worker.name
+        "awslogs-region"        = var.aws_region
+        "awslogs-stream-prefix" = "wait-for-temporal"
+      }
+    }
   }])
 
   tags = {
@@ -503,6 +551,11 @@ resource "aws_ecs_service" "worker" {
     security_groups  = [aws_security_group.ecs_tasks.id]
     assign_public_ip = true
   }
+
+  # Create the worker after Temporal's service and its DNS name (R3-9). This
+  # only orders creation; the wait container covers a Temporal task that is
+  # still starting when a worker task starts.
+  depends_on = [aws_ecs_service.temporal, aws_service_discovery_service.temporal]
 
   tags = {
     Name = "${local.name_prefix}-worker-service"
