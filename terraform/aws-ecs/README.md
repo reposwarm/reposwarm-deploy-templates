@@ -100,7 +100,7 @@ terraform apply
 | `temporal_ui_version` | `2.60.1` | `temporalio/ui` image tag |
 | `rds_ca_bundle_sha256` | `""` | Optional sha256 pin for the RDS CA bundle (see below) |
 | `api_desired_count` | `2` | Number of API tasks |
-| `worker_desired_count` | `2` | Number of worker tasks |
+| `worker_desired_count` | `1` | Number of worker tasks. Keep 1 for now (see Scaling) |
 | `ui_desired_count` | `2` | Number of UI tasks |
 
 ## LLM Access
@@ -115,7 +115,11 @@ Set `use_bedrock = true`. The worker's task role will be granted Bedrock InvokeM
 
 ## Scaling
 
-Adjust `*_desired_count` variables to scale services. For auto-scaling, add:
+Adjust `*_desired_count` variables to scale services.
+
+> **Keep `worker_desired_count = 1` for now.** Runs need all steps on one worker (bug R4-5): the repo clone lives on the worker that cloned it, so with 2 or more workers later steps find no source, docs say "no source files were provided", and runs fail. A higher value still deploys, but `terraform plan` shows a warning. It can go back up once the worker fix ships. Do not add auto-scaling to the worker service until then.
+
+For auto-scaling of the API, add:
 
 ```hcl
 resource "aws_appautoscaling_target" "api" {
@@ -146,7 +150,7 @@ resource "aws_appautoscaling_policy" "api_cpu" {
 
 ### High Availability
 - Set `rds_multi_az = true` for RDS
-- Increase `*_desired_count` for services
+- Increase `api_desired_count` and `ui_desired_count` (keep `worker_desired_count = 1` for now, see Scaling)
 - New stacks get `availability_zone_rebalancing = ENABLED` on the ECS services (the AWS default since aws provider 6); existing stacks keep their current value.
 
 ### Custom Domain

@@ -106,7 +106,10 @@ worker:
   image:
     repository: ghcr.io/reposwarm/worker
     tag: latest
-  replicas: 2
+  # 1 until the worker fix ships (bug R4-5, "runs need all steps on one worker"):
+  # with 2+ workers a run's steps land on pods without the repo clone, so docs
+  # lack source and runs fail. Raise it again once that worker fix is released.
+  replicas: 1
   useBedrock: "false"
   resources:
     limits:
