@@ -6,11 +6,23 @@ resource "aws_dynamodb_table" "cache" {
   name         = "${local.name_prefix}-cache"
   billing_mode = var.dynamodb_billing_mode
 
-  hash_key = "pk"
+  # Only set capacity if PROVISIONED
+  read_capacity  = var.dynamodb_billing_mode == "PROVISIONED" ? var.dynamodb_read_capacity : null
+  write_capacity = var.dynamodb_billing_mode == "PROVISIONED" ? var.dynamodb_write_capacity : null
+
+  # The keys the API and worker read and write (same as aws-ecs).
+  # Changing them replaces the table: see the README upgrade note.
+  hash_key  = "repository_name"
+  range_key = "analysis_timestamp"
 
   attribute {
-    name = "pk"
+    name = "repository_name"
     type = "S"
+  }
+
+  attribute {
+    name = "analysis_timestamp"
+    type = "N"
   }
 
   point_in_time_recovery {

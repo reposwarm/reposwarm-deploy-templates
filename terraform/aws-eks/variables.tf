@@ -100,9 +100,21 @@ variable "node_disk_size" {
 # --- DynamoDB ---
 
 variable "dynamodb_billing_mode" {
-  description = "DynamoDB billing mode"
+  description = "DynamoDB billing mode: PROVISIONED or PAY_PER_REQUEST"
   type        = string
   default     = "PAY_PER_REQUEST"
+}
+
+variable "dynamodb_read_capacity" {
+  description = "DynamoDB read capacity (only used if billing_mode is PROVISIONED)"
+  type        = number
+  default     = 5
+}
+
+variable "dynamodb_write_capacity" {
+  description = "DynamoDB write capacity (only used if billing_mode is PROVISIONED)"
+  type        = number
+  default     = 5
 }
 
 # --- Helm Values ---

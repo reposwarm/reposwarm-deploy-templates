@@ -49,7 +49,7 @@ kubectl get pods -n reposwarm
 - **VPC** with public/private subnets (EKS-tagged)
 - **EKS Cluster** (Kubernetes 1.37 by default) with a managed ARM64 node group (t4g.large, AL2023). The API endpoint is reachable only from `cluster_public_access_cidrs`.
 - **RDS Postgres** for Temporal (encrypted, backed up)
-- **DynamoDB** table for RepoSwarm cache
+- **DynamoDB** table for RepoSwarm cache, keyed `repository_name` + `analysis_timestamp` (the same keys as AWS ECS, which the API and worker use)
 - **IRSA Roles** for API, Worker, and UI pods
 - **Helm Release** deploying all RepoSwarm services
 
@@ -62,6 +62,10 @@ Each service gets its own IAM role via IRSA:
 | API | `reposwarm-prod-api-irsa` | DynamoDB read/write |
 | Worker | `reposwarm-prod-worker-irsa` | DynamoDB read/write + Bedrock (optional) |
 | UI | `reposwarm-prod-ui-irsa` | DynamoDB read-only |
+
+## Upgrading from a table keyed `pk`
+
+Stacks built before this change have a table keyed on `pk`. The API and worker cannot write to it, so it holds none of their data. The next `terraform apply` plans `aws_dynamodb_table.cache` as **must be replaced**: it deletes that table, with any items in it, and creates the new one with the same name. Export any items you put there yourself before you apply.
 
 ## Worker count
 
