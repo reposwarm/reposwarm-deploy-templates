@@ -7,11 +7,11 @@ Production deployment templates for [RepoSwarm](https://github.com/reposwarm) �
 | Template | Description | Best For |
 |----------|-------------|----------|
 | [Terraform — AWS ECS](./terraform/aws-ecs/) | ECS Fargate + ALB + RDS + DynamoDB | Production workloads, fully managed containers |
-| [Terraform — AWS EKS](./terraform/aws-eks/) | EKS + Helm chart + IRSA | Teams already using Kubernetes |
+| [Terraform — AWS EKS](./terraform/aws-eks/) | EKS + Helm chart + IRSA + RDS + DynamoDB (keyed `repository_name` + `analysis_timestamp`, as AWS ECS) | Teams already using Kubernetes |
 | [Terraform — Docker Compose (VM)](./terraform/docker-compose-prod/) | EC2 + production-hardened Docker Compose | Small teams, VPS/VM deployments |
 | [Helm Chart](./helm/reposwarm/) | Kubernetes Helm chart | Existing K8s clusters |
-| [CloudFormation](./cloudformation/) | **Planned** — partial ECS stack, not deployable yet | AWS-native IaC preference |
-| [SAM](./sam/) | **Planned** — placeholder only | Future serverless components |
+| [CloudFormation](./cloudformation/) | **Planned** — partial ECS stack, not deployable yet. Its DynamoDB table is keyed `repository_name` + `analysis_timestamp`, as AWS ECS | AWS-native IaC preference |
+| [SAM](./sam/) | **Planned** — placeholder only. Its DynamoDB table is keyed `repository_name` + `analysis_timestamp`, as AWS ECS | Future serverless components |
 
 > **Looking for local development?** Use `reposwarm new --local` from the [RepoSwarm CLI](https://github.com/reposwarm/reposwarm-cli). It runs everything on your machine with zero restrictions — no Terraform, no cloud resources needed.
 

@@ -39,12 +39,17 @@ Resources:
     Properties:
       TableName: !Sub "reposwarm-${Environment}-cache"
       BillingMode: PAY_PER_REQUEST
+      # The keys the API and worker read and write (same as terraform/aws-ecs).
       AttributeDefinitions:
-        - AttributeName: pk
+        - AttributeName: repository_name
           AttributeType: S
+        - AttributeName: analysis_timestamp
+          AttributeType: N
       KeySchema:
-        - AttributeName: pk
+        - AttributeName: repository_name
           KeyType: HASH
+        - AttributeName: analysis_timestamp
+          KeyType: RANGE
 
   # Example: Webhook receiver function
   # WebhookFunction:

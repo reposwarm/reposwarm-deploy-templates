@@ -14,7 +14,9 @@ The core RepoSwarm platform runs as long-lived containers. SAM could be useful f
 
 ## Current State
 
-The `template.yaml` creates a DynamoDB table and provides a skeleton for adding Lambda functions.
+The `template.yaml` creates a DynamoDB table, keyed `repository_name` + `analysis_timestamp` (the same keys as the Terraform ECS template, which the API and worker use), and provides a skeleton for adding Lambda functions.
+
+Stacks built before this change have `CacheTable` keyed on `pk`. A stack update cannot change the key of a named table, so it fails. Delete the stack first, then deploy it again. Export any items you put there yourself first.
 
 ## For Production Use
 

@@ -8,9 +8,13 @@ This directory contains a basic CloudFormation template that creates foundationa
 
 The `ecs-stack.yaml` template creates:
 - VPC
-- DynamoDB table for caching
+- DynamoDB table for caching, keyed `repository_name` + `analysis_timestamp` (the same keys as the Terraform ECS template, which the API and worker use)
 - Secrets Manager secret for API token
 - ECS cluster
+
+## Upgrading from a table keyed `pk`
+
+Stacks built before this change have `CacheTable` keyed on `pk`. A stack update cannot change the key of a named table, so it fails. Delete the stack first, then deploy it again. The API and worker could not write to the old table, so it holds none of their data; export any items you put there yourself.
 
 ## What's Needed
 
