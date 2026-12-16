@@ -110,9 +110,10 @@ worker:
   # run a run's steps on pods without the repo clone, so runs fail (bug R4-5).
   replicas: 2
   # Seconds between SIGTERM and SIGKILL when a worker pod stops (Kubernetes
-  # default 30). 120 matches the ECS template. The worker image today has no
-  # SIGTERM handler, so this is only extra time before the kill; it helps once
-  # the worker drains on SIGTERM.
+  # default 30). 120 matches the ECS template. On SIGTERM the worker stops
+  # taking work, gives steps in flight WORKER_SHUTDOWN_GRACE_SECONDS (default
+  # 30, at most 50), then cancels them and reports them back so they run again
+  # on another worker. It exits within grace + 70 s, which fits in 120.
   terminationGracePeriodSeconds: 120
   useBedrock: "false"
   resources:

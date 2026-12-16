@@ -101,11 +101,46 @@ services:
   # --------------------------------------------------
   # RepoSwarm Worker
   # --------------------------------------------------
+  # Runs once before the worker: waits up to 10 min until Temporal takes a TCP
+  # connection, so the worker does not exit and restart over and over while
+  # Temporal sets up. Same script as the ECS template; Python from the worker
+  # image, so it needs no other image.
+  wait-for-temporal:
+    image: ghcr.io/reposwarm/worker:latest
+    restart: "no"
+    depends_on:
+      - temporal
+    environment:
+      TEMPORAL_SERVER_URL: temporal:7233
+    command:
+      - python
+      - -c
+      - |
+        import os, socket, sys, time
+        host, port = os.environ["TEMPORAL_SERVER_URL"].rsplit(":", 1)
+        end = time.time() + 600
+        while True:
+            try:
+                socket.create_connection((host, int(port)), 3).close()
+                print("Temporal is reachable at %s:%s" % (host, port), flush=True)
+                sys.exit(0)
+            except OSError as e:
+                if time.time() > end:
+                    print("Temporal not reachable at %s:%s after 600 s: %s" % (host, port, e), flush=True)
+                    sys.exit(1)
+                time.sleep(3)
+
   worker:
     image: ghcr.io/reposwarm/worker:latest
     restart: unless-stopped
     depends_on:
-      - temporal
+      wait-for-temporal:
+        condition: service_completed_successfully
+    # Time between SIGTERM and SIGKILL (Compose default 10 s). On SIGTERM the
+    # worker stops taking work, gives steps in flight
+    # WORKER_SHUTDOWN_GRACE_SECONDS (default 30, at most 50), then reports them
+    # back and exits within grace + 70 s, which fits in 120.
+    stop_grace_period: 120s
     environment:
       TEMPORAL_SERVER_URL: temporal:7233
       TEMPORAL_NAMESPACE: default

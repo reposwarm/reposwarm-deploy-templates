@@ -119,15 +119,15 @@ Adjust `*_desired_count` variables to scale services.
 
 The worker runs 2 tasks by default. More than 1 needs a worker image at or after reposwarm a231bdf: since then every repo step of a run runs on the worker that holds its clone. The template uses `ghcr.io/reposwarm/worker:latest`, which is at or after it. With an older image and 2 or more workers, later steps find no source and runs fail.
 
-Each worker task has a `wait-for-temporal` container whose script tries for up to 10 minutes until `temporal.reposwarm.local:7233` takes a connection; the worker starts only after it succeeds. ECS may give up on the wait and stop the task sooner; this was not measured on real ECS. Without the wait, new stacks restarted workers many times before Temporal's name existed. The worker gets 120 s between SIGTERM and SIGKILL (`stopTimeout`, the Fargate maximum; ECS default 30 s). Today the 120 s stop time is only extra time before the kill, because the worker does not handle SIGTERM yet; it helps once the worker does.
+Each worker task has a `wait-for-temporal` container whose script tries for up to 10 minutes until `temporal.reposwarm.local:7233` takes a connection; the worker starts only after it succeeds. ECS may give up on the wait and stop the task sooner; this was not measured on real ECS. Without the wait, new stacks restarted workers many times before Temporal's name existed. The worker gets 120 s between SIGTERM and SIGKILL (`stopTimeout`, the Fargate maximum; ECS default 30 s). On SIGTERM the worker stops taking work, gives steps in flight `WORKER_SHUTDOWN_GRACE_SECONDS` (default 30, at most 50), then cancels them and reports them back, so they run again on another worker. It exits within that grace plus 70 s, which fits in 120 s.
 
 ### Upgrading workers
 
 **Before you upgrade a worker from an image older than reposwarm a231bdf**, let open runs finish or stop them. Runs that are open while old workers are replaced by new ones fail (in a test on AWS, 6 of 6 such runs failed).
 
-**Today a stopped or replaced worker can stall its runs for about 15 minutes.** The worker keeps taking work until it is killed, and each step it held waits for its 15-minute timeout before it runs again elsewhere. Deploys, scale-in and task restarts all stop workers, so prefer to do them when no run is open.
+**A worker that is stopped hands its work back.** From reposwarm 62d2fdb on (`latest` is at or after it), a worker that gets SIGTERM stops taking work, lets steps in flight run for its grace time, then reports the rest back, so they run again on another worker after a short retry wait. A step that was cut off starts over there (the repo is cloned again). Deploys, scale-in and task restarts send SIGTERM first. A kill without SIGTERM (out of memory, a crash) or an older image still leaves each step it held waiting for its 15-minute timeout. Restarting when no run is open still saves repeated work.
 
-Do not add auto-scaling to the worker service: every scale-in stops a worker and can stall runs as above.
+Do not add auto-scaling to the worker service: every scale-in stops a worker, and its steps start over on another worker.
 
 For auto-scaling of the API, add:
 

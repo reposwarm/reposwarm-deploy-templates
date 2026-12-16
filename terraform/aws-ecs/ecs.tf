@@ -476,9 +476,10 @@ resource "aws_ecs_task_definition" "worker" {
     dependsOn = [{ containerName = "wait-for-temporal", condition = "SUCCESS" }]
 
     # Fargate's maximum. ECS sends SIGTERM, then SIGKILL after this many
-    # seconds (default 30). The worker image today has no SIGTERM handler, so
-    # this is only extra time before the kill: the worker keeps taking work
-    # until then. It helps once the worker drains on SIGTERM.
+    # seconds (default 30). On SIGTERM the worker stops taking work, gives steps
+    # in flight WORKER_SHUTDOWN_GRACE_SECONDS (default 30, at most 50), then
+    # cancels them and reports them back so Temporal retries them on another
+    # worker. It exits within grace + 70 s, which fits in 120.
     stopTimeout = 120
 
     environment = concat(
