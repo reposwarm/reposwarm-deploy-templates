@@ -69,7 +69,7 @@ Stacks built before this change have a table keyed on `pk`. The API and worker c
 
 ## Worker count
 
-The chart runs 1 worker pod (`worker.replicas: 1`). Keep it at 1 for now: runs need all steps on one worker (bug R4-5). See the [Helm chart README](../../helm/reposwarm/README.md#components).
+The chart runs 2 worker pods (`worker.replicas: 2`). More than 1 needs a worker image at or after reposwarm a231bdf; the default `latest` tag is. Before you upgrade a worker from an image older than a231bdf, let open runs finish or stop them: runs open across that upgrade fail. Today a stopped or replaced worker can stall its runs for about 15 minutes. See the [Helm chart README](../../helm/reposwarm/README.md#components).
 
 ## Upgrading Kubernetes
 

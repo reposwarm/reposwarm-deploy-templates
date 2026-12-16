@@ -32,8 +32,8 @@ api_desired_count  = 2
 
 worker_cpu            = 1024
 worker_memory         = 2048
-# Keep 1 until the worker fix ships: runs need all steps on one worker (bug R4-5).
-worker_desired_count  = 1
+# More than 1 needs a worker image at or after reposwarm a231bdf (see README, Scaling).
+worker_desired_count  = 2
 
 ui_cpu            = 512
 ui_memory         = 1024

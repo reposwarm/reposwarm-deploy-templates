@@ -100,7 +100,7 @@ terraform apply
 | `temporal_ui_version` | `2.60.1` | `temporalio/ui` image tag |
 | `rds_ca_bundle_sha256` | `""` | Optional sha256 pin for the RDS CA bundle (see below) |
 | `api_desired_count` | `2` | Number of API tasks |
-| `worker_desired_count` | `1` | Number of worker tasks. Keep 1 for now (see Scaling) |
+| `worker_desired_count` | `2` | Number of worker tasks. More than 1 needs a worker image at or after reposwarm a231bdf (see Scaling) |
 | `ui_desired_count` | `2` | Number of UI tasks |
 
 ## LLM Access
@@ -117,7 +117,17 @@ Set `use_bedrock = true`. The worker's task role will be granted Bedrock InvokeM
 
 Adjust `*_desired_count` variables to scale services.
 
-> **Keep `worker_desired_count = 1` for now.** Runs need all steps on one worker (bug R4-5): the repo clone lives on the worker that cloned it, so with 2 or more workers later steps find no source, docs say "no source files were provided", and runs fail. A higher value still deploys, but `terraform plan` shows a warning. It can go back up once the worker fix ships. Do not add auto-scaling to the worker service until then.
+The worker runs 2 tasks by default. More than 1 needs a worker image at or after reposwarm a231bdf: since then every repo step of a run runs on the worker that holds its clone. The template uses `ghcr.io/reposwarm/worker:latest`, which is at or after it. With an older image and 2 or more workers, later steps find no source and runs fail.
+
+Each worker task has a `wait-for-temporal` container whose script tries for up to 10 minutes until `temporal.reposwarm.local:7233` takes a connection; the worker starts only after it succeeds. ECS may give up on the wait and stop the task sooner; this was not measured on real ECS. Without the wait, new stacks restarted workers many times before Temporal's name existed. The worker gets 120 s between SIGTERM and SIGKILL (`stopTimeout`, the Fargate maximum; ECS default 30 s). Today the 120 s stop time is only extra time before the kill, because the worker does not handle SIGTERM yet; it helps once the worker does.
+
+### Upgrading workers
+
+**Before you upgrade a worker from an image older than reposwarm a231bdf**, let open runs finish or stop them. Runs that are open while old workers are replaced by new ones fail (in a test on AWS, 6 of 6 such runs failed).
+
+**Today a stopped or replaced worker can stall its runs for about 15 minutes.** The worker keeps taking work until it is killed, and each step it held waits for its 15-minute timeout before it runs again elsewhere. Deploys, scale-in and task restarts all stop workers, so prefer to do them when no run is open.
+
+Do not add auto-scaling to the worker service: every scale-in stops a worker and can stall runs as above.
 
 For auto-scaling of the API, add:
 
@@ -150,7 +160,7 @@ resource "aws_appautoscaling_policy" "api_cpu" {
 
 ### High Availability
 - Set `rds_multi_az = true` for RDS
-- Increase `api_desired_count` and `ui_desired_count` (keep `worker_desired_count = 1` for now, see Scaling)
+- Increase `api_desired_count`, `ui_desired_count` and `worker_desired_count` (workers: see Scaling)
 - New stacks get `availability_zone_rebalancing = ENABLED` on the ECS services (the AWS default since aws provider 6); existing stacks keep their current value.
 
 ### Custom Domain

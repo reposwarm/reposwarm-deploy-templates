@@ -106,10 +106,14 @@ worker:
   image:
     repository: ghcr.io/reposwarm/worker
     tag: latest
-  # 1 until the worker fix ships (bug R4-5, "runs need all steps on one worker"):
-  # with 2+ workers a run's steps land on pods without the repo clone, so docs
-  # lack source and runs fail. Raise it again once that worker fix is released.
-  replicas: 1
+  # More than 1 needs a worker image at or after reposwarm a231bdf: older images
+  # run a run's steps on pods without the repo clone, so runs fail (bug R4-5).
+  replicas: 2
+  # Seconds between SIGTERM and SIGKILL when a worker pod stops (Kubernetes
+  # default 30). 120 matches the ECS template. The worker image today has no
+  # SIGTERM handler, so this is only extra time before the kill; it helps once
+  # the worker drains on SIGTERM.
+  terminationGracePeriodSeconds: 120
   useBedrock: "false"
   resources:
     limits:

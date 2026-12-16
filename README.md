@@ -33,9 +33,13 @@ Other defaults that lock things down:
 
 For local development without restrictions, use `reposwarm new --local` instead of these templates.
 
-## ⚠️ One worker for now
+## ⚠️ Workers and upgrades
 
-Every template runs **1 worker** by default. Runs need all steps on one worker (bug R4-5): with 2 or more workers, a run's later steps land on a worker without the repo clone, so docs lack source and runs fail. If you pinned 2 or more workers (`worker_desired_count` on ECS, `worker.replicas` in Helm/EKS), set 1 for now. API and UI counts are not affected. The default can go back up once the worker fix ships.
+ECS and Helm/EKS run **2 workers** by default (`worker_desired_count` on ECS, `worker.replicas` in Helm/EKS); the compose VM runs 1. More than 1 worker needs a worker image at or after reposwarm a231bdf, which keeps every repo step of a run on the worker that holds its clone. `ghcr.io/reposwarm/worker:latest`, the image these templates use, is at or after it. With an older image and 2 or more workers, runs read no source and fail.
+
+**Before you upgrade a worker from an image older than reposwarm a231bdf**, let open runs finish or stop them. Runs that are open while old workers are replaced by new ones fail (in a test on AWS, 6 of 6 such runs failed).
+
+**Today a stopped or replaced worker can stall its runs for about 15 minutes.** The worker keeps taking work until it is killed, and each step it held waits for its 15-minute timeout before it runs again elsewhere. Deploys, scale-in and task restarts all stop workers, so prefer to do them when no run is open.
 
 ## 📦 RepoSwarm Services
 
