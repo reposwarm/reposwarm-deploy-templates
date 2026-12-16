@@ -33,6 +33,10 @@ Other defaults that lock things down:
 
 For local development without restrictions, use `reposwarm new --local` instead of these templates.
 
+## ⚠️ One worker for now
+
+Every template runs **1 worker** by default. Runs need all steps on one worker (bug R4-5): with 2 or more workers, a run's later steps land on a worker without the repo clone, so docs lack source and runs fail. If you pinned 2 or more workers (`worker_desired_count` on ECS, `worker.replicas` in Helm/EKS), set 1 for now. API and UI counts are not affected. The default can go back up once the worker fix ships.
+
 ## 📦 RepoSwarm Services
 
 | Service | Image | Port | Description |

@@ -1,4 +1,10 @@
 RepoSwarm has been deployed!
+{{- if gt (int .Values.worker.replicas) 1 }}
+
+WARNING: worker.replicas is {{ .Values.worker.replicas }}. Until the worker fix for bug R4-5
+ships (runs need all steps on one worker), more than 1 worker makes runs read
+no source and fail. Set worker.replicas=1.
+{{- end }}
 
 {{- if .Values.ingress.enabled }}
 Access the application at:

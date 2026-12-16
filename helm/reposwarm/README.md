@@ -95,8 +95,10 @@ ingress:
 | Temporal | 1 | Workflow engine |
 | Temporal UI | 1 | Dashboard |
 | API | 2 | Node.js API server |
-| Worker | 2 | Investigation worker |
+| Worker | 1 | Investigation worker. Keep 1 for now (see below) |
 | UI | 2 | Next.js dashboard |
+
+> **Keep `worker.replicas: 1` for now.** Runs need all steps on one worker (bug R4-5): with 2 or more worker pods, later steps of a run land on pods without the repo clone, so docs lack source and runs fail. A higher value still deploys, and `helm install`/`upgrade` prints a warning. Do not add a HorizontalPodAutoscaler for the worker. It can go back up once the worker fix ships.
 
 ## Uninstall
 

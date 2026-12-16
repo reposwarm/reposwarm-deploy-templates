@@ -143,6 +143,8 @@ This is a single-instance deployment. For scaling:
 - **Vertical:** Change `instance_type` to a larger instance
 - **Horizontal:** Use the [ECS](../aws-ecs/) or [EKS](../aws-eks/) templates
 
+The VM runs 1 worker. Keep it that way for now (no `docker compose up --scale worker=N`): runs need all steps on one worker (bug R4-5). This can change once the worker fix ships.
+
 ## Teardown
 
 ```bash

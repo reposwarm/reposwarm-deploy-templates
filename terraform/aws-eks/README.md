@@ -63,6 +63,10 @@ Each service gets its own IAM role via IRSA:
 | Worker | `reposwarm-prod-worker-irsa` | DynamoDB read/write + Bedrock (optional) |
 | UI | `reposwarm-prod-ui-irsa` | DynamoDB read-only |
 
+## Worker count
+
+The chart runs 1 worker pod (`worker.replicas: 1`). Keep it at 1 for now: runs need all steps on one worker (bug R4-5). See the [Helm chart README](../../helm/reposwarm/README.md#components).
+
 ## Upgrading Kubernetes
 
 EKS upgrades one minor version at a time. Raise `kubernetes_version` by one minor per `terraform apply`. Each step upgrades the control plane, then the node group follows it. AL2 nodes (`node_ami_type = "AL2_ARM_64"`) stop at 1.32; move to the default AL2023 before going past it.
