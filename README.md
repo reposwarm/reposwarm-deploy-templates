@@ -126,6 +126,8 @@ terraform init && terraform apply
                                       └─────────┘
 ```
 
+On ECS the ALB routes only to the UI. `/v1/*` reaches the API through the UI's `/v1` proxy (see the [ECS README](./terraform/aws-ecs/README.md#architecture)).
+
 The Temporal UI has no authentication, so by default no template routes it from the ALB, Ingress or nginx.
 
 ## 🔐 Updating provider lock files
