@@ -45,7 +45,7 @@ Internal:
 - AWS CLI configured
 - Terraform >= 1.5
 - SSH key pair
-- GitHub or GitLab token
+- GitHub token
 - Anthropic API key or Bedrock access
 
 ## Quick Start
