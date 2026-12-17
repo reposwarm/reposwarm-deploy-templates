@@ -88,7 +88,7 @@ cp terraform.tfvars.example terraform.tfvars
 terraform init && terraform apply
 
 # Or deploy Helm chart to existing cluster
-helm install reposwarm ./helm/reposwarm \
+helm install reposwarm ../../helm/reposwarm \
   --namespace reposwarm --create-namespace -f my-values.yaml
 ```
 
