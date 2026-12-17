@@ -6,7 +6,8 @@ Deploy RepoSwarm on any Kubernetes cluster.
 
 - Kubernetes 1.25+
 - Helm 3.x
-- (Optional) AWS credentials for DynamoDB access
+- A DynamoDB table, named in `aws.dynamodbTable`. Required: the API and the worker keep their data in it, and the chart does not create it. Keys: partition key `repository_name` (String), sort key `analysis_timestamp` (Number)
+- AWS credentials for the API and worker pods that can read and write that table (on EKS: IRSA, see below)
 - (Optional) Ingress controller for external access
 
 ## Quick Start
