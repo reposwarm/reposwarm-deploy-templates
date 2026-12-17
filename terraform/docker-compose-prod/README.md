@@ -16,6 +16,8 @@ allowed_cidrs = ["YOUR.PUBLIC.IP/32"]
 allowed_cidrs = ["203.0.113.0/24"]
 ```
 
+The plan refuses any range wider than `/8` (such as `0.0.0.0/0`) unless you set `allow_internet_open_http = true`. Do not set it: it opens the VM to a large part of the internet, over plain HTTP.
+
 SSH is **closed by default**. To open port 22, set both:
 
 ```hcl
