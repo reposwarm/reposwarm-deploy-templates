@@ -126,7 +126,7 @@ variable "helm_chart_path" {
 }
 
 variable "helm_values_file" {
-  description = "Path to custom Helm values file (optional)"
+  description = "Path to custom Helm values file. Has no effect yet: the Helm release does not read it."
   type        = string
   default     = ""
 }
@@ -181,7 +181,7 @@ variable "rds_allocated_storage" {
 }
 
 variable "allowed_cidrs" {
-  description = "CIDR blocks allowed to access services. Defaults to VPC CIDR only."
+  description = "CIDR blocks allowed to access services. Has no effect yet: this template creates no Ingress and no load balancer."
   type        = list(string)
   default     = []
 }

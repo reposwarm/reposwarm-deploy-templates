@@ -49,7 +49,7 @@ variable "acm_certificate_arn" {
 }
 
 variable "domain_name" {
-  description = "Domain name for the deployment (used in ALB listener rules)"
+  description = "Domain name for the deployment. Has no effect yet: no resource reads it."
   type        = string
   default     = ""
 }
