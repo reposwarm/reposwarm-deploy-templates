@@ -150,12 +150,7 @@ Commit the updated lock file. The second command matters: `init -upgrade` alone 
 
 ## 📖 Documentation
 
-Each template directory contains its own `README.md` with:
-- Detailed prerequisites
-- Step-by-step deployment guide
-- Architecture diagram
-- Configuration reference
-- Troubleshooting tips
+Each template directory contains its own `README.md`. The ECS, EKS, VM and Helm ones list prerequisites and a quick start.
 
 ## 🤝 Contributing
 
