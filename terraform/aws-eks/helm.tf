@@ -48,10 +48,6 @@ resource "helm_release" "reposwarm" {
       value = aws_iam_role.worker_irsa.arn
     },
     {
-      name  = "ui.serviceAccount.annotations.eks\\.amazonaws\\.com/role-arn"
-      value = aws_iam_role.ui_irsa.arn
-    },
-    {
       name  = "worker.useBedrock"
       value = tostring(var.use_bedrock)
     },
