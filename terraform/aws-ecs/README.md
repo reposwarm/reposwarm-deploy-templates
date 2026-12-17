@@ -72,6 +72,8 @@ terraform apply
 | CloudWatch | Log groups for all services |
 | Service Discovery | Private DNS namespace for inter-service communication |
 
+The UI's Infrastructure panel does not show on this stack. The API task gets no `ECS_CLUSTER_NAME` and its role has no `ecs:` rights, so `GET /v1/infrastructure` answers `unavailable`.
+
 ## Configuration
 
 ### Required Variables
