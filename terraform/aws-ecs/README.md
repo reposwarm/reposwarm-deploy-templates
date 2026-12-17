@@ -5,7 +5,7 @@ Deploy RepoSwarm on AWS ECS Fargate with Application Load Balancer, RDS Postgres
 ## Architecture
 
 ```
-Internet → ALB (HTTP/HTTPS) → UI (Next.js)              → DynamoDB + Temporal
+Internet → ALB (HTTP/HTTPS) → UI (Next.js)
                                  └── /v1/* proxy (adds API token)
                                        → API (Node.js)    → DynamoDB + Temporal
 
