@@ -17,12 +17,14 @@ Production deployment templates for [RepoSwarm](https://github.com/reposwarm) �
 
 ## 🔒 Security
 
-All production templates default to **VPC-internal access only** — no public ingress. To allow external access, explicitly set `allowed_cidrs` in your `terraform.tfvars`:
+All production templates default to **VPC-internal access only** — no public ingress. On the ECS and VM templates, to allow external access, explicitly set `allowed_cidrs` in your `terraform.tfvars`:
 
 ```hcl
 # Allow access from your IP only
 allowed_cidrs = ["YOUR.PUBLIC.IP/32"]
 ```
+
+The EKS template declares `allowed_cidrs` too, but it has no effect there yet: that template creates no Ingress and no load balancer (see its README).
 
 Other defaults that lock things down:
 
@@ -51,7 +53,7 @@ ECS and Helm/EKS run **2 workers** by default (`worker_desired_count` on ECS, `w
 | **Temporal** | `temporalio/auto-setup:1.29.7` | 7233 | Workflow engine |
 | **Temporal UI** | `temporalio/ui:2.60.1` | 8080 | Temporal dashboard (internal only) |
 | **Postgres** | `postgres:16-alpine` | 5432 | Temporal database (use RDS in cloud) |
-| **Askbox** | `ghcr.io/reposwarm/askbox:latest` | — | Optional Q&A service |
+| **Askbox** | `ghcr.io/reposwarm/askbox:latest` | 8082 | Optional Q&A service. Not deployed by these templates |
 
 ## 🔑 Prerequisites
 
@@ -88,7 +90,7 @@ cp terraform.tfvars.example terraform.tfvars
 terraform init && terraform apply
 
 # Or deploy Helm chart to existing cluster
-helm install reposwarm ./helm/reposwarm \
+helm install reposwarm ../../helm/reposwarm \
   --namespace reposwarm --create-namespace -f my-values.yaml
 ```
 
@@ -126,6 +128,8 @@ terraform init && terraform apply
                                       └─────────┘
 ```
 
+On ECS the ALB routes only to the UI. `/v1/*` reaches the API through the UI's `/v1` proxy (see the [ECS README](./terraform/aws-ecs/README.md#architecture)).
+
 The Temporal UI has no authentication, so by default no template routes it from the ALB, Ingress or nginx.
 
 ## 🔐 Updating provider lock files
@@ -143,19 +147,14 @@ Commit the updated lock file. The second command matters: `init -upgrade` alone 
 
 ### Upgrading an existing stack to aws 6 / helm 3
 
-1. First be on the previous `main` (aws provider 5.100.0, the last 5.x), with a `terraform plan` that shows no unexpected changes, as the aws v6 guide asks.
+1. First be on commit `16414ca` (PR #5: aws provider 5.100.0, the last 5.x), with a `terraform plan` that shows no unexpected changes, as the aws v6 guide asks.
 2. Pull the new `main` and run `terraform init -upgrade`.
 3. Run a normal `terraform plan` (with refresh). With `-refresh=false` the plan also shows harmless noise: `~ region` on every resource and `public_ip` as known after apply on the VM.
 4. EKS: expect `helm_release.reposwarm` as **one in-place update** with the `set` / `set_sensitive` entries reordered (and `set_wo_revision`, `upgrade_install` changes). Helm 3 stores `set` as a list in source order, while the old state held it in set order. Applying it runs one `helm upgrade` with the same values (a new release revision). It is not a replacement.
 
 ## 📖 Documentation
 
-Each template directory contains its own `README.md` with:
-- Detailed prerequisites
-- Step-by-step deployment guide
-- Architecture diagram
-- Configuration reference
-- Troubleshooting tips
+Each template directory contains its own `README.md`. The ECS, EKS, VM and Helm ones list prerequisites and a quick start.
 
 ## 🤝 Contributing
 

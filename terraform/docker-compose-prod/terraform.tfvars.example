@@ -13,6 +13,9 @@ root_volume_size = 50
 ssh_public_key     = "ssh-ed25519 AAAA..."
 ssh_allowed_cidrs  = ["YOUR_IP/32"]
 
+# HTTP/HTTPS access. [] (default) keeps it inside the VPC CIDR.
+allowed_cidrs = []
+
 # Secrets (required)
 api_bearer_token = "CHANGE_ME"
 github_token     = ""

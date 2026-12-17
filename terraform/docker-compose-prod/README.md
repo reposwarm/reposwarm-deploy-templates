@@ -16,12 +16,16 @@ allowed_cidrs = ["YOUR.PUBLIC.IP/32"]
 allowed_cidrs = ["203.0.113.0/24"]
 ```
 
+The plan refuses any range wider than `/8` (such as `0.0.0.0/0`) unless you set `allow_internet_open_http = true`. Do not set it: it opens the VM to a large part of the internet, over plain HTTP.
+
 SSH is **closed by default**. To open port 22, set both:
 
 ```hcl
 ssh_public_key    = "ssh-ed25519 AAAA..."
 ssh_allowed_cidrs = ["YOUR.PUBLIC.IP/32"]
 ```
+
+To attach a Route 53 Resolver DNS Firewall rule group from your account to the VPC, set `dns_firewall_rule_group_id` (`rslvr-frg-...`). Empty (default) attaches none.
 
 ## Architecture
 
@@ -47,7 +51,7 @@ Nginx sends `/v1/*` to the UI. The browser holds no API token; the UI's `/v1` pr
 - AWS CLI configured
 - Terraform >= 1.5
 - SSH key pair
-- GitHub or GitLab token
+- GitHub token
 - Anthropic API key or Bedrock access
 
 ## Quick Start

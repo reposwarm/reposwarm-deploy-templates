@@ -575,7 +575,6 @@ resource "aws_ecs_task_definition" "ui" {
   cpu                      = var.ui_cpu
   memory                   = var.ui_memory
   execution_role_arn       = aws_iam_role.ecs_execution.arn
-  task_role_arn            = aws_iam_role.ui_task.arn
 
   runtime_platform {
     operating_system_family = "LINUX"
@@ -593,11 +592,7 @@ resource "aws_ecs_task_definition" "ui" {
     }]
 
     environment = [
-      # gRPC host:port, used by the UI's trigger and workflow routes.
-      { name = "TEMPORAL_SERVER_URL", value = "temporal.reposwarm.local:7233" },
-      { name = "TEMPORAL_HTTP_URL", value = "http://temporal-ui.reposwarm.local:8080" },
-      { name = "AWS_REGION", value = var.aws_region },
-      { name = "DYNAMODB_CACHE_TABLE", value = aws_dynamodb_table.cache.name },
+      # The UI talks only to the API, through its /v1 proxy.
       { name = "REPOSWARM_API_URL", value = "http://api.reposwarm.local:3000" },
     ]
 

@@ -160,6 +160,14 @@ resource "aws_security_group" "instance" {
 
   lifecycle {
     create_before_destroy = true
+
+    # This security group is the guard in front of the web page and its /v1
+    # route: refuse any range wider than /8 (prefix read as a number, so /00
+    # counts as /0; two /1 halves fail too). Same rule as the ECS template.
+    precondition {
+      condition     = var.allow_internet_open_http || alltrue([for c in var.allowed_cidrs : try(tonumber(split("/", trimspace(c))[1]), 0) >= 8])
+      error_message = "allowed_cidrs contains a range wider than /8 (such as 0.0.0.0/0, ::/0 or 0.0.0.0/1). Everyone in that range could reach the VM's web page and its /v1 route over plain HTTP. Use narrow ranges, or set allow_internet_open_http = true if you really mean it."
+    }
   }
 }
 

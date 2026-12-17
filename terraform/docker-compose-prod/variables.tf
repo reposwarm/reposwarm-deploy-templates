@@ -62,6 +62,12 @@ variable "allowed_cidrs" {
   default     = []
 }
 
+variable "allow_internet_open_http" {
+  description = "Allow a range wider than /8 (such as 0.0.0.0/0) in allowed_cidrs. DANGER: it opens the VM's web page and its /v1 route to a large part of the internet, over plain HTTP. Default false."
+  type        = bool
+  default     = false
+}
+
 variable "dns_firewall_rule_group_id" {
   description = "Optional Route 53 Resolver DNS Firewall rule group ID (rslvr-frg-...) from your account to attach to the VPC. Empty (default) attaches none."
   type        = string
