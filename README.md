@@ -51,7 +51,7 @@ ECS and Helm/EKS run **2 workers** by default (`worker_desired_count` on ECS, `w
 | **Temporal** | `temporalio/auto-setup:1.29.7` | 7233 | Workflow engine |
 | **Temporal UI** | `temporalio/ui:2.60.1` | 8080 | Temporal dashboard (internal only) |
 | **Postgres** | `postgres:16-alpine` | 5432 | Temporal database (use RDS in cloud) |
-| **Askbox** | `ghcr.io/reposwarm/askbox:latest` | — | Optional Q&A service |
+| **Askbox** | `ghcr.io/reposwarm/askbox:latest` | 8082 | Optional Q&A service. Not deployed by these templates |
 
 ## 🔑 Prerequisites
 
@@ -88,7 +88,7 @@ cp terraform.tfvars.example terraform.tfvars
 terraform init && terraform apply
 
 # Or deploy Helm chart to existing cluster
-helm install reposwarm ./helm/reposwarm \
+helm install reposwarm ../../helm/reposwarm \
   --namespace reposwarm --create-namespace -f my-values.yaml
 ```
 
@@ -152,12 +152,7 @@ Commit the updated lock file. The second command matters: `init -upgrade` alone 
 
 ## 📖 Documentation
 
-Each template directory contains its own `README.md` with:
-- Detailed prerequisites
-- Step-by-step deployment guide
-- Architecture diagram
-- Configuration reference
-- Troubleshooting tips
+Each template directory contains its own `README.md`. The ECS, EKS, VM and Helm ones list prerequisites and a quick start.
 
 ## 🤝 Contributing
 
