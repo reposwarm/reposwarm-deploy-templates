@@ -156,10 +156,9 @@ ingress:
   annotations: {}
   hosts:
     - host: reposwarm.example.com
+      # Every path goes to the UI. Its /v1 proxy adds the API token, which
+      # the browser does not hold, and passes the request to the API.
       paths:
-        - path: /v1
-          pathType: Prefix
-          service: api
         - path: /
           pathType: Prefix
           service: ui
