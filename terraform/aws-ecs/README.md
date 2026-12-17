@@ -5,7 +5,7 @@ Deploy RepoSwarm on AWS ECS Fargate with Application Load Balancer, RDS Postgres
 ## Architecture
 
 ```
-Internet → ALB (HTTP/HTTPS) → UI (Next.js)              → DynamoDB + Temporal
+Internet → ALB (HTTP/HTTPS) → UI (Next.js)
                                  └── /v1/* proxy (adds API token)
                                        → API (Node.js)    → DynamoDB + Temporal
 
@@ -25,8 +25,9 @@ The ALB sends every path, `/v1/*` included, to the UI. The UI's `/v1` proxy adds
 - read all data (repos, results, settings),
 - start investigation runs, which cost money (LLM calls),
 - create new API tokens,
-- change settings and worker configuration,
-- call the API's service start/stop/restart routes (`/v1/services/...`), which can at least restart the API.
+- change settings and worker configuration.
+
+The API's service start/stop/restart routes (`/v1/services/...`) are off on this stack: they answer 403 unless `ENABLE_HOST_CONTROL=true`, which the API task does not set.
 
 The default `allowed_cidrs = []` allows only the VPC CIDR, so nothing outside the VPC gets in. Keep the list tight: only the addresses of the people who should have full access. The plan refuses any range wider than `/8` (such as `0.0.0.0/0`, `::/0`, or two `/1` halves) unless you set `allow_internet_open_alb = true`. Do not set it: it gives the whole internet full API access. Real sign-in on the web page is not built yet.
 
