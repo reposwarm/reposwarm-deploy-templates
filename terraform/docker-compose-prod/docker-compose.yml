@@ -167,9 +167,6 @@ services:
     ports:
       - "127.0.0.1:3000:3000"
     environment:
-      TEMPORAL_SERVER_URL: temporal:7233
-      AWS_REGION: ${AWS_REGION}
-      DYNAMODB_CACHE_TABLE: ${DYNAMODB_TABLE}
       API_BEARER_TOKEN: ${API_BEARER_TOKEN}
       REPOSWARM_API_URL: http://api:3000
     deploy:

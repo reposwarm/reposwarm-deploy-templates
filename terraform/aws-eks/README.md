@@ -50,18 +50,17 @@ kubectl get pods -n reposwarm
 - **EKS Cluster** (Kubernetes 1.37 by default) with a managed ARM64 node group (t4g.large, AL2023). The API endpoint is reachable only from `cluster_public_access_cidrs`.
 - **RDS Postgres** for Temporal (encrypted, backed up)
 - **DynamoDB** table for RepoSwarm cache, keyed `repository_name` + `analysis_timestamp` (the same keys as AWS ECS, which the API and worker use)
-- **IRSA Roles** for API, Worker, and UI pods
+- **IRSA Roles** for API and Worker pods
 - **Helm Release** deploying all RepoSwarm services
 
 ## IRSA (IAM Roles for Service Accounts)
 
-Each service gets its own IAM role via IRSA:
+The API and the worker each get their own IAM role via IRSA. The UI gets none: it talks only to the API.
 
 | Service | Role | Permissions |
 |---------|------|-------------|
 | API | `reposwarm-prod-api-irsa` | DynamoDB read/write |
 | Worker | `reposwarm-prod-worker-irsa` | DynamoDB read/write + Bedrock (optional) |
-| UI | `reposwarm-prod-ui-irsa` | DynamoDB read-only |
 
 ## Upgrading from a table keyed `pk`
 
