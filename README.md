@@ -17,12 +17,14 @@ Production deployment templates for [RepoSwarm](https://github.com/reposwarm) �
 
 ## 🔒 Security
 
-All production templates default to **VPC-internal access only** — no public ingress. To allow external access, explicitly set `allowed_cidrs` in your `terraform.tfvars`:
+All production templates default to **VPC-internal access only** — no public ingress. On the ECS and VM templates, to allow external access, explicitly set `allowed_cidrs` in your `terraform.tfvars`:
 
 ```hcl
 # Allow access from your IP only
 allowed_cidrs = ["YOUR.PUBLIC.IP/32"]
 ```
+
+The EKS template declares `allowed_cidrs` too, but it has no effect there yet: that template creates no Ingress and no load balancer (see its README).
 
 Other defaults that lock things down:
 
