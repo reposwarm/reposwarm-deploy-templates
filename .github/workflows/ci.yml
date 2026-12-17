@@ -52,14 +52,23 @@ jobs:
       - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
       - run: helm lint helm/reposwarm
 
+  tests:
+    name: template tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+      # Each script checks one rule the templates must keep. No cloud access.
+      - run: for t in tests/*.sh; do bash "$t"; done
+
   ci:
     name: CI
     if: always()
-    needs: [fmt, validate, helm]
+    needs: [fmt, validate, helm, tests]
     runs-on: ubuntu-latest
     steps:
       - name: Gate
         run: |
-          for r in "${{ needs.fmt.result }}" "${{ needs.validate.result }}" "${{ needs.helm.result }}"; do
+          for r in "${{ needs.fmt.result }}" "${{ needs.validate.result }}" "${{ needs.helm.result }}" "${{ needs.tests.result }}"; do
             [ "$r" = success ] || { echo "a required job ended: $r"; exit 1; }
           done

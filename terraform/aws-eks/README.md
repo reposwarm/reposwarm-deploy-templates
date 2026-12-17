@@ -5,12 +5,12 @@ Deploy RepoSwarm on Amazon EKS with managed node groups, IRSA for IAM, and the R
 ## Architecture
 
 ```
-Internet → Ingress Controller → K8s Services
-                                   ├── UI (Next.js)
-                                   ├── API (Node.js)       → DynamoDB (IRSA)
-                                   ├── Worker (Python)     → DynamoDB + Bedrock (IRSA)
-                                   ├── Temporal Server     → RDS Postgres
-                                   └── Temporal UI
+kubectl port-forward → K8s Services (no Ingress is created)
+                          ├── UI (Next.js)
+                          ├── API (Node.js)       → DynamoDB (IRSA)
+                          ├── Worker (Python)     → DynamoDB + Bedrock (IRSA)
+                          ├── Temporal Server     → RDS Postgres
+                          └── Temporal UI
 ```
 
 ## Prerequisites
@@ -50,18 +50,17 @@ kubectl get pods -n reposwarm
 - **EKS Cluster** (Kubernetes 1.37 by default) with a managed ARM64 node group (t4g.large, AL2023). The API endpoint is reachable only from `cluster_public_access_cidrs`.
 - **RDS Postgres** for Temporal (encrypted, backed up)
 - **DynamoDB** table for RepoSwarm cache, keyed `repository_name` + `analysis_timestamp` (the same keys as AWS ECS, which the API and worker use)
-- **IRSA Roles** for API, Worker, and UI pods
+- **IRSA Roles** for API and Worker pods
 - **Helm Release** deploying all RepoSwarm services
 
 ## IRSA (IAM Roles for Service Accounts)
 
-Each service gets its own IAM role via IRSA:
+The API and the worker each get their own IAM role via IRSA. The UI gets none: it talks only to the API.
 
 | Service | Role | Permissions |
 |---------|------|-------------|
 | API | `reposwarm-prod-api-irsa` | DynamoDB read/write |
 | Worker | `reposwarm-prod-worker-irsa` | DynamoDB read/write + Bedrock (optional) |
-| UI | `reposwarm-prod-ui-irsa` | DynamoDB read-only |
 
 ## Upgrading from a table keyed `pk`
 
@@ -98,7 +97,15 @@ See the [Helm chart README](../../helm/reposwarm/README.md) for standalone usage
 
 ## Ingress
 
-The Helm chart includes an Ingress resource. You'll need an ingress controller installed (e.g., AWS Load Balancer Controller):
+This template creates no Ingress. The chart's Ingress is off by default (`ingress.enabled: false`) and the Helm release here sets no ingress value. Reach the UI with a port-forward, then open `http://localhost:3000`:
+
+```bash
+kubectl port-forward svc/reposwarm-ui 3000:3000 -n reposwarm
+```
+
+Two variables are declared but have no effect yet: `helm_values_file` (the Helm release does not read it) and `allowed_cidrs` (there is nothing for it to guard).
+
+The chart's Ingress, once it is turned on, needs an ingress controller installed (e.g., AWS Load Balancer Controller):
 
 ```bash
 # Install AWS LB Controller (via Helm)

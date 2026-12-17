@@ -25,6 +25,8 @@ ssh_public_key    = "ssh-ed25519 AAAA..."
 ssh_allowed_cidrs = ["YOUR.PUBLIC.IP/32"]
 ```
 
+To attach a Route 53 Resolver DNS Firewall rule group from your account to the VPC, set `dns_firewall_rule_group_id` (`rslvr-frg-...`). Empty (default) attaches none.
+
 ## Architecture
 
 ```
@@ -45,7 +47,7 @@ Internal:
 - AWS CLI configured
 - Terraform >= 1.5
 - SSH key pair
-- GitHub or GitLab token
+- GitHub token
 - Anthropic API key or Bedrock access
 
 ## Quick Start

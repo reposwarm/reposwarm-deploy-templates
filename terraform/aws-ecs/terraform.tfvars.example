@@ -15,7 +15,7 @@ vpc_block_public_access_exclusion = false
 
 # TLS (optional — leave empty for HTTP-only)
 acm_certificate_arn = ""
-domain_name         = ""
+domain_name         = "" # has no effect yet
 
 # RDS
 rds_instance_class    = "db.t4g.medium"
