@@ -143,7 +143,7 @@ Commit the updated lock file. The second command matters: `init -upgrade` alone 
 
 ### Upgrading an existing stack to aws 6 / helm 3
 
-1. First be on the previous `main` (aws provider 5.100.0, the last 5.x), with a `terraform plan` that shows no unexpected changes, as the aws v6 guide asks.
+1. First be on commit `16414ca` (PR #5: aws provider 5.100.0, the last 5.x), with a `terraform plan` that shows no unexpected changes, as the aws v6 guide asks.
 2. Pull the new `main` and run `terraform init -upgrade`.
 3. Run a normal `terraform plan` (with refresh). With `-refresh=false` the plan also shows harmless noise: `~ region` on every resource and `public_ip` as known after apply on the VM.
 4. EKS: expect `helm_release.reposwarm` as **one in-place update** with the `set` / `set_sensitive` entries reordered (and `set_wo_revision`, `upgrade_install` changes). Helm 3 stores `set` as a list in source order, while the old state held it in set order. Applying it runs one `helm upgrade` with the same values (a new release revision). It is not a replacement.
