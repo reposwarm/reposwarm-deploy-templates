@@ -30,15 +30,19 @@ To attach a Route 53 Resolver DNS Firewall rule group from your account to the V
 ## Architecture
 
 ```
-Internet → Nginx (port 80/443)
-              ├── /          → UI (Next.js :3000)
-              └── /v1/*      → API (Node.js :3000)
+Internet → Nginx (port 80)
+              └── /          → UI (Next.js :3000)
+                                 └── /v1/* proxy (adds API token) → API (Node.js :3000)
 
 Internal:
   Temporal UI (127.0.0.1:8080 on the instance; no nginx route, it has no auth)
   Temporal Server (:7233) → Postgres (local container)
   Worker → Temporal + DynamoDB (AWS) + LLM
 ```
+
+Nginx sends `/v1/*` to the UI. The browser holds no API token; the UI's `/v1` proxy adds it on the server side and passes the request to the API. Tools such as the CLI use the same URL (`http://<IP>/v1`).
+
+**Nginx does not check the API token.** Everyone who can reach it, that is everyone inside `allowed_cidrs` (default: the VPC CIDR), can read all data, start investigation runs (which cost money), create API tokens and change settings. Keep `allowed_cidrs` tight.
 
 > **Note:** This template uses a local Postgres container for Temporal (simpler VM setup). For production-critical deployments, use the [ECS](../aws-ecs/) or [EKS](../aws-eks/) templates with RDS.
 
@@ -107,15 +111,9 @@ All services run via Docker Compose with:
 
 ## TLS/HTTPS
 
-The template includes an Nginx container. To enable HTTPS:
+This template does not set up HTTPS. Nginx runs in a container, listens only on port 80 (`nginx.conf`) and mounts its config read-only. Port 443 is published, but nothing listens on it.
 
-1. Install certbot on the instance:
-   ```bash
-   apt-get install certbot python3-certbot-nginx
-   certbot --nginx -d your-domain.com
-   ```
-
-2. Or use Cloudflare/Caddy for automatic TLS.
+`certbot --nginx` on the instance does not work: there is no nginx on the host for it to configure. To serve HTTPS you have to add it yourself, for example a service in front that ends TLS (Cloudflare, Caddy). The template provides and tests none.
 
 ## Monitoring
 
