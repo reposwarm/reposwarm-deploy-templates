@@ -70,7 +70,7 @@ ingress:
   enabled: true
   className: alb
   annotations:
-    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/scheme: internal
     alb.ingress.kubernetes.io/target-type: ip
   hosts:
     - host: reposwarm.example.com
@@ -86,7 +86,7 @@ ingress:
 
 Route every path to the UI. The browser calls `/v1` with no API token; the UI's `/v1` proxy adds it and passes the request to the API. A `/v1` path that points at `api` skips that proxy, and the web page then gets 401.
 
-**The Ingress does not check the API token.** Everyone who can reach it can read all data, start investigation runs (which cost money), create API tokens and change settings. Limit who can reach it (for example with your ingress controller's source-range setting).
+**The Ingress does not check the API token.** Everyone who can reach it can read all data, start investigation runs (which cost money), create API tokens and change settings. That is why the example uses `scheme: internal`: its load balancer can be reached only from inside the VPC, not from the internet. To let outside addresses in, use `internet-facing` together with `alb.ingress.kubernetes.io/inbound-cidrs` set to your own ranges (without it the AWS Load Balancer Controller allows `0.0.0.0/0`).
 
 ## Components
 
