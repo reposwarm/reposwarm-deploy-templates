@@ -41,6 +41,8 @@ jobs:
       # No backend and no credentials: this never plans or applies.
       - run: terraform init -backend=false -input=false -lockfile=readonly
       - run: terraform validate -no-color
+      # Runs the root's tests/*.tftest.hcl, if any. They mock the AWS provider.
+      - run: terraform test -no-color
 
   helm:
     name: helm lint
