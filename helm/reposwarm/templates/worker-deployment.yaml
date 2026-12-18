@@ -83,7 +83,7 @@ spec:
                   name: {{ include "reposwarm.fullname" . }}-secrets
                   key: ANTHROPIC_API_KEY
             {{- end }}
-            {{- if eq .Values.worker.useBedrock "true" }}
+            {{- if eq (toString .Values.worker.useBedrock) "true" }}
             - name: CLAUDE_CODE_USE_BEDROCK
               value: "1"
             {{- end }}
