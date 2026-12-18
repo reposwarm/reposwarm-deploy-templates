@@ -26,7 +26,10 @@ check() {
     return
   fi
   local got=off
-  if grep -q 'name: CLAUDE_CODE_USE_BEDROCK' <<<"$worker"; then got=on; fi
+  # The worker reads the variable as on only when its value is "1".
+  if grep -A1 'name: CLAUDE_CODE_USE_BEDROCK$' <<<"$worker" | grep -q 'value: "1"$'; then
+    got=on
+  fi
   if [[ "$got" != "$want" ]]; then
     echo "FAIL: CLAUDE_CODE_USE_BEDROCK is $got, want $want, with: ${*:-chart defaults}"
     failed=1
@@ -40,6 +43,10 @@ check on --set-string worker.useBedrock=true
 check off --set-string worker.useBedrock=false
 check on -f "$values_dir/bool-true.yaml"
 check off -f "$values_dir/bool-false.yaml"
+# Anything that is not true stays off: no value, and strings that only look like yes.
+check off --set worker.useBedrock=null
+check off --set-string worker.useBedrock=yes
+check off --set-string worker.useBedrock=True
 
 if [[ "$failed" -ne 0 ]]; then exit 1; fi
 echo "ok: worker.useBedrock works as a string and as a boolean"
