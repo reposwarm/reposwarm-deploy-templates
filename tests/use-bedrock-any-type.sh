@@ -26,7 +26,7 @@ check() {
     return
   fi
   local got=off
-  # The worker reads the variable as on only when its value is "1".
+  # The chart sets the variable to "1"; any other value is not "on".
   if grep -A1 'name: CLAUDE_CODE_USE_BEDROCK$' <<<"$worker" | grep -q 'value: "1"$'; then
     got=on
   fi
