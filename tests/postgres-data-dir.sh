@@ -85,7 +85,7 @@ if [[ "$(guard_exit "$work/old" "$work/old/pgdata")" -ne 1 ]]; then
   echo "FAIL: the guard does not stop (exit 1) a start on a new folder beside an old database"
   failed=1
 fi
-for word in postgres.dataDir "$work/old"; do
+for word in "postgres.dataDir=$work/old " "$work/old/pgdata"; do
   if ! grep -qF -- "$word" "$work/said"; then
     echo "FAIL: the guard's message does not name '$word'"
     failed=1
@@ -93,6 +93,32 @@ for word in postgres.dataDir "$work/old"; do
 done
 if [[ "$(ls -lA "$work/old")" != "$before" ]]; then
   echo "FAIL: the guard changed the volume"
+  failed=1
+fi
+
+# An old database is still one when PG_VERSION is damaged or gone: without the
+# guard, Postgres would start an empty database beside the other files.
+mkdir -p "$work/empty" "$work/dir/PG_VERSION" "$work/link" "$work/gone/base" "$work/gone/global"
+: >"$work/empty/PG_VERSION"
+ln -s nowhere "$work/link/PG_VERSION"
+for kind in empty dir link gone; do
+  if [[ "$(guard_exit "$work/$kind" "$work/$kind/pgdata")" -ne 1 ]]; then
+    echo "FAIL: the guard does not stop beside an old database whose PG_VERSION is: $kind"
+    failed=1
+  fi
+done
+
+# A database in the mount point and one in the data dir too: stop, and do not
+# call the second one empty.
+mkdir -p "$work/both/pgdata"
+echo 16 >"$work/both/PG_VERSION"
+echo 16 >"$work/both/pgdata/PG_VERSION"
+if [[ "$(guard_exit "$work/both" "$work/both/pgdata")" -ne 1 ]]; then
+  echo "FAIL: the guard does not stop when the mount point and the data dir both hold a database"
+  failed=1
+fi
+if grep -q empty "$work/said"; then
+  echo "FAIL: the guard calls a data dir that holds a database empty"
   failed=1
 fi
 
@@ -116,24 +142,57 @@ if [[ "$(guard_exit "$work/new" "$work/new/pgdata")" -ne 0 ]]; then
 fi
 
 # The StatefulSet must run that guard before Postgres: the same image, the
-# same volume, and the mount point and the data dir as its two arguments.
-rendered=$(helm template reposwarm helm/reposwarm --show-only templates/postgres-statefulset.yaml)
-init=$(sed -n '/^      initContainers:$/,/^      containers:$/p' <<<"$rendered")
-if ! grep -qF 'image: "postgres:16-alpine"' <<<"$init"; then
-  echo "FAIL: no init container with the Postgres image in the StatefulSet"
+# same volume, read-only, and the mount point and the data dir as arguments.
+# init_block <helm args...>: the init containers of the rendered StatefulSet.
+init_block() {
+  helm template reposwarm helm/reposwarm \
+    --show-only templates/postgres-statefulset.yaml "$@" |
+    sed -n '/^      initContainers:$/,/^      containers:$/p'
+}
+# guard_args <helm args...>: the two arguments the rendered guard gets.
+guard_args() {
+  init_block "$@" |
+    sed -n '/^ *- data-dir-guard$/{n;N;s/ *- "\(.*\)"\n *- "\(.*\)"$/\1 \2/p;}'
+}
+
+init=$(init_block)
+if [[ "$(sed -n '/^          command:$/{n;N;N;s/\n */ /g;s/^ *//;p;}' <<<"$init")" != "- sh - -c - |" ]]; then
+  echo "FAIL: the init container does not start the guard with sh -c"
   failed=1
 fi
-if ! grep -qF 'PG_VERSION' <<<"$init"; then
-  echo "FAIL: the init container does not run the guard script"
+# What it runs must be the guard script that was tested above, and nothing else.
+script=$(sed -n '/^            - |$/,/^            - data-dir-guard$/p' <<<"$init" |
+  sed '1d;$d;s/^ \{14\}//;s/^ *$//')
+if [[ "$script" != "$(cat "$guard" 2>/dev/null)" ]]; then
+  echo "FAIL: the init container does not run $guard as it is"
   failed=1
 fi
-if ! grep -q "mountPath: $mount\$" <<<"$init"; then
+if ! grep -q "^              mountPath: $mount\$" <<<"$init" ||
+  ! grep -q '^            - name: postgres-data$' <<<"$init"; then
   echo "FAIL: the init container does not mount the Postgres volume at $mount"
   failed=1
 fi
-args=$(sed -n '/^ *- data-dir-guard$/{n;N;s/ *- "\(.*\)"\n *- "\(.*\)"$/\1 \2/p;}' <<<"$init")
+if ! grep -q '^              readOnly: true$' <<<"$init"; then
+  echo "FAIL: the init container can write to the Postgres volume"
+  failed=1
+fi
+if grep -q subPath <<<"$init"; then
+  echo "FAIL: the init container sees only a part of the Postgres volume"
+  failed=1
+fi
+if ! init_block --set postgres.image.tag=other | grep -qF 'image: "postgres:other"'; then
+  echo "FAIL: the init container does not use the image of the Postgres container"
+  failed=1
+fi
+args=$(guard_args)
 if [[ "$args" != "$mount $mount/pgdata" ]]; then
   echo "FAIL: the guard gets '${args}', want the mount point and the data dir"
+  failed=1
+fi
+# Another spelling of the mount point must not look like another folder.
+args=$(guard_args --set postgres.dataDir=$mount/)
+if [[ "$args" != "$mount $mount" ]]; then
+  echo "FAIL: with postgres.dataDir=$mount/ the guard gets '${args}', want the mount point twice"
   failed=1
 fi
 
