@@ -41,7 +41,7 @@ helm install reposwarm . \
 |-----------|-------------|---------|
 | `postgres.enabled` | Deploy in-cluster Postgres | `true` |
 | `temporal.postgres.host` | External Postgres host (when `postgres.enabled=false`) | `""` |
-| `temporal.postgres.tls` | `true`: Temporal uses TLS to Postgres. Encrypted; the server certificate is not checked. Needed for RDS Postgres 15 and later. Leave `false` with the in-cluster Postgres, which has no TLS | `false` |
+| `temporal.postgres.tls` | `true`: Temporal uses TLS to Postgres. Encrypted; the server certificate is not checked. Needed for RDS Postgres 15 and later, which by default refuses a connection without TLS. Leave `false` with the in-cluster Postgres, which has no TLS. Any value other than `true` or `false` stops the render | `false` |
 | `aws.region` | AWS region for DynamoDB | `us-east-1` |
 | `aws.dynamodbTable` | DynamoDB table name | `reposwarm-cache` |
 | `secrets.apiBearerToken` | API authentication token | `""` |
