@@ -20,7 +20,7 @@ pgdata() {
 
 # The volume must still be mounted where the test thinks it is.
 if ! helm template reposwarm helm/reposwarm --show-only templates/postgres-statefulset.yaml |
-  grep -q "mountPath: $mount\$"; then
+  sed -n '/^      containers:$/,$p' | grep -q "mountPath: $mount\$"; then
   echo "FAIL: the Postgres volume is not mounted at $mount"
   failed=1
 fi
@@ -98,10 +98,10 @@ fi
 
 # An old database is still one when PG_VERSION is damaged or gone: without the
 # guard, Postgres would start an empty database beside the other files.
-mkdir -p "$work/empty" "$work/dir/PG_VERSION" "$work/link" "$work/gone/base" "$work/gone/global"
+mkdir -p "$work/empty" "$work/dir/PG_VERSION" "$work/link" "$work/base-only/base" "$work/global-only/global"
 : >"$work/empty/PG_VERSION"
 ln -s nowhere "$work/link/PG_VERSION"
-for kind in empty dir link gone; do
+for kind in empty dir link base-only global-only; do
   if [[ "$(guard_exit "$work/$kind" "$work/$kind/pgdata")" -ne 1 ]]; then
     echo "FAIL: the guard does not stop beside an old database whose PG_VERSION is: $kind"
     failed=1
@@ -195,6 +195,16 @@ if [[ "$args" != "$mount $mount" ]]; then
   echo "FAIL: with postgres.dataDir=$mount/ the guard gets '${args}', want the mount point twice"
   failed=1
 fi
+
+# The guard reads PG_VERSION, base and global in the mount point as an old
+# database. A data dir with such a first folder would start once and then be
+# stopped at every later start, so the chart must refuse it.
+for reserved in "$mount/base" "$mount/global/x" "$mount/PG_VERSION"; do
+  if helm template reposwarm helm/reposwarm --set-string "postgres.dataDir=$reserved" >/dev/null 2>&1; then
+    echo "FAIL: the chart renders with postgres.dataDir='$reserved', which the guard would take for an old database"
+    failed=1
+  fi
+done
 
 if [[ "$failed" -ne 0 ]]; then exit 1; fi
 echo "ok: the in-cluster Postgres keeps its data in a folder below the mount point"
