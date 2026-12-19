@@ -39,6 +39,7 @@ helm install reposwarm . \
 | Parameter | Description | Default |
 |-----------|-------------|---------|
 | `postgres.enabled` | Deploy in-cluster Postgres | `true` |
+| `postgres.dataDir` | Where the in-cluster Postgres keeps its data (`PGDATA`): the mount point `/var/lib/postgresql/data` or a folder below it. **An install made before this value must set `/var/lib/postgresql/data`**, see below | `/var/lib/postgresql/data/pgdata` |
 | `temporal.postgres.host` | External Postgres host (when `postgres.enabled=false`) | `""` |
 | `aws.region` | AWS region for DynamoDB | `us-east-1` |
 | `aws.dynamodbTable` | DynamoDB table name | `reposwarm-cache` |
@@ -47,6 +48,27 @@ helm install reposwarm . \
 | `secrets.anthropicApiKey` | Anthropic API key | `""` |
 | `worker.useBedrock` | Use Bedrock instead of Anthropic | `"false"` |
 | `ingress.enabled` | Enable Ingress resource | `false` |
+
+### Upgrading an in-cluster Postgres
+
+Read this before `helm upgrade` if your install uses the in-cluster Postgres (`postgres.enabled=true`, the default) and was made before `postgres.dataDir` existed. It does not concern an install with an external database (`postgres.enabled=false`, as the EKS template sets).
+
+Before, Postgres kept its data in the mount point of its volume, `/var/lib/postgresql/data`. That cannot start on a new ext4 block volume (the default of the AWS EBS CSI driver): the volume has a `lost+found` folder at its root, and Postgres refuses a data directory that is not empty. So the default is now a folder below the mount point, `/var/lib/postgresql/data/pgdata`.
+
+Your data is still in the mount point. With the new default, Postgres finds an empty `pgdata` folder and **starts a new, empty database, with no error**: Temporal sets up its tables again and the history of earlier runs seems gone. Nothing is deleted; the old files stay on the volume.
+
+To keep your database, pass the old path on every upgrade (or put it in your values file):
+
+```bash
+helm upgrade reposwarm . --namespace reposwarm --reuse-values \
+  --set postgres.dataDir=/var/lib/postgresql/data
+```
+
+`helm upgrade --reuse-values` without the value stops with an error that names `postgres.dataDir`: that flag does not take new defaults from the chart. A plain `helm upgrade` does take the new default, and gives no error.
+
+If you already upgraded without it, run the same command: Postgres starts on the old data again. Runs made in between are in the `pgdata` folder and are not merged.
+
+To check where a running database is: `kubectl exec -n reposwarm reposwarm-postgres-0 -- psql -U temporal -c 'SHOW data_directory'`.
 
 ### IRSA (AWS EKS)
 

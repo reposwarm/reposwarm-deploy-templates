@@ -1,4 +1,12 @@
 RepoSwarm has been deployed!
+{{- if and .Values.postgres.enabled .Release.IsUpgrade (ne (toString .Values.postgres.dataDir) "/var/lib/postgresql/data") }}
+
+UPGRADE: the in-cluster Postgres now keeps its data in {{ .Values.postgres.dataDir }}.
+If this install was made before postgres.dataDir existed, its data is in
+/var/lib/postgresql/data and Postgres has just started a new, empty database.
+Run the upgrade again with --set postgres.dataDir=/var/lib/postgresql/data
+to get the old one back (chart README, "Upgrading an in-cluster Postgres").
+{{- end }}
 
 {{- if .Values.ingress.enabled }}
 Access the application at:
