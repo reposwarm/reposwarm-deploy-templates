@@ -7,6 +7,11 @@
 {{- if not (or (eq $dataDir $mountPath) (hasPrefix (printf "%s/" $mountPath) $dataDir)) }}
 {{- fail (printf "postgres.dataDir is '%s'. It must be %s (where an install made before this value keeps its data) or a folder below it; any other path is not on the volume" $given $mountPath) }}
 {{- end }}
+{{- /* The start guard reads these names in the mount point as an old database. */}}
+{{- $firstFolder := index (splitList "/" (trimPrefix (printf "%s/" $mountPath) $dataDir)) 0 }}
+{{- if has $firstFolder (list "PG_VERSION" "base" "global") }}
+{{- fail (printf "postgres.dataDir is '%s'. Its first folder below %s must not be named PG_VERSION, base or global: the start guard would take it for an old database and stop the pod" $given $mountPath) }}
+{{- end }}
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
