@@ -1,9 +1,11 @@
 {{- if .Values.postgres.enabled }}
 {{- $mountPath := "/var/lib/postgresql/data" }}
 {{- /* No value at all is what `helm upgrade --reuse-values` gives an install made before this value. */}}
-{{- $dataDir := toString (default "" .Values.postgres.dataDir) }}
+{{- $given := toString (default "" .Values.postgres.dataDir) }}
+{{- /* clean resolves "..", "//" and a trailing "/", so the check sees the real path. */}}
+{{- $dataDir := clean $given }}
 {{- if not (or (eq $dataDir $mountPath) (hasPrefix (printf "%s/" $mountPath) $dataDir)) }}
-{{- fail (printf "postgres.dataDir is '%s'. It must be %s (where an install made before this value keeps its data) or a folder below it; any other path is not on the volume" $dataDir $mountPath) }}
+{{- fail (printf "postgres.dataDir is '%s'. It must be %s (where an install made before this value keeps its data) or a folder below it; any other path is not on the volume" $given $mountPath) }}
 {{- end }}
 apiVersion: apps/v1
 kind: StatefulSet
