@@ -28,6 +28,25 @@ spec:
         app.kubernetes.io/instance: {{ .Release.Name }}
         app.kubernetes.io/component: postgres
     spec:
+      initContainers:
+        # Stops the pod, and says why, when the volume already holds a database
+        # in the mount point and postgres.dataDir is another folder.
+        - name: data-dir-guard
+          image: "{{ .Values.postgres.image.repository }}:{{ .Values.postgres.image.tag }}"
+          command:
+            - sh
+            - -c
+            - |
+              {{- .Files.Get "files/postgres-data-dir-guard.sh" | nindent 14 }}
+            - data-dir-guard
+            - {{ $mountPath | quote }}
+            - {{ $dataDir | quote }}
+          resources:
+            {{- toYaml .Values.postgres.resources | nindent 12 }}
+          volumeMounts:
+            - name: postgres-data
+              mountPath: {{ $mountPath }}
+              readOnly: true
       containers:
         - name: postgres
           image: "{{ .Values.postgres.image.repository }}:{{ .Values.postgres.image.tag }}"
