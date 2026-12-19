@@ -38,8 +38,17 @@ if [[ "$got" != "$mount" ]]; then
   failed=1
 fi
 
+# Another spelling of the mount point is the mount point.
+got=$(pgdata --set postgres.dataDir=$mount/)
+if [[ "$got" != "$mount" ]]; then
+  echo "FAIL: with postgres.dataDir=$mount/ PGDATA is '${got}', want $mount"
+  failed=1
+fi
+
 # A path that is not on the volume would lose the data at the next pod restart.
-for bad in /tmp/pgdata /var/lib/postgresql /var/lib/postgresql/database ""; do
+# ".." can leave the volume from a path that starts inside it.
+for bad in /tmp/pgdata /var/lib/postgresql /var/lib/postgresql/database "" \
+  "$mount/../x" "$mount/pgdata/../../x"; do
   if helm template reposwarm helm/reposwarm --set-string "postgres.dataDir=$bad" >/dev/null 2>&1; then
     echo "FAIL: the chart renders with postgres.dataDir='$bad', which is not on the volume"
     failed=1
