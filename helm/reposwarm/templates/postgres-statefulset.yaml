@@ -1,4 +1,10 @@
 {{- if .Values.postgres.enabled }}
+{{- $mountPath := "/var/lib/postgresql/data" }}
+{{- /* No value at all is what `helm upgrade --reuse-values` gives an install made before this value. */}}
+{{- $dataDir := toString (default "" .Values.postgres.dataDir) }}
+{{- if not (or (eq $dataDir $mountPath) (hasPrefix (printf "%s/" $mountPath) $dataDir)) }}
+{{- fail (printf "postgres.dataDir is '%s'. It must be %s (where an install made before this value keeps its data) or a folder below it; any other path is not on the volume" $dataDir $mountPath) }}
+{{- end }}
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
@@ -36,6 +42,10 @@ spec:
                   key: POSTGRES_PASSWORD
             - name: POSTGRES_DB
               value: {{ .Values.postgres.credentials.database | quote }}
+            # Not the mount point itself: a new ext4 volume has lost+found
+            # there, and initdb refuses a directory that is not empty.
+            - name: PGDATA
+              value: {{ $dataDir | quote }}
           resources:
             {{- toYaml .Values.postgres.resources | nindent 12 }}
           livenessProbe:
@@ -56,7 +66,7 @@ spec:
             periodSeconds: 5
           volumeMounts:
             - name: postgres-data
-              mountPath: /var/lib/postgresql/data
+              mountPath: {{ $mountPath }}
   volumeClaimTemplates:
     - metadata:
         name: postgres-data
