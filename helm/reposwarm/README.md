@@ -55,18 +55,18 @@ Read this before `helm upgrade` if your install uses the in-cluster Postgres (`p
 
 Before, Postgres kept its data in the mount point of its volume, `/var/lib/postgresql/data`. That cannot start on a new ext4 block volume (the default of the AWS EBS CSI driver): the volume has a `lost+found` folder at its root, and Postgres refuses a data directory that is not empty. So the default is now a folder below the mount point, `/var/lib/postgresql/data/pgdata`.
 
-Your data is still in the mount point. With the new default, Postgres finds an empty `pgdata` folder and **starts a new, empty database, with no error**: Temporal sets up its tables again and the history of earlier runs seems gone. Nothing is deleted; the old files stay on the volume.
+Your data is still in the mount point. With the new default, Postgres finds an empty `pgdata` folder and **starts a new, empty database, with no error**. The Temporal pod keeps running and stays Ready, but every call to it fails (`relation "namespaces" does not exist`), so no run can start. If the Temporal pod is then restarted, it sets up empty tables, and the history of earlier runs seems gone. Nothing is deleted; the old files stay on the volume.
 
-To keep your database, pass the old path on every upgrade (or put it in your values file):
+To keep your database, set the old path in your values file, or pass it on every upgrade. The Postgres pod restarts once, on the same data. If you deploy with Argo CD, Flux or Terraform, set it there: those never show the note that `helm upgrade` prints.
 
 ```bash
 helm upgrade reposwarm . --namespace reposwarm --reuse-values \
   --set postgres.dataDir=/var/lib/postgresql/data
 ```
 
-`helm upgrade --reuse-values` without the value stops with an error that names `postgres.dataDir`: that flag does not take new defaults from the chart. A plain `helm upgrade` does take the new default, and gives no error.
+`helm upgrade --reuse-values` without the value stops with an error that names `postgres.dataDir`: that flag does not take new defaults from the chart. A plain `helm upgrade`, and one with `--reset-then-reuse-values`, take the new default and give no error.
 
-If you already upgraded without it, run the same command: Postgres starts on the old data again. Runs made in between are in the `pgdata` folder and are not merged.
+If you already upgraded without it, run the same command: Postgres starts on the old data again, and Temporal works again without a restart. Runs made in between are in the `pgdata` folder and are not merged.
 
 To check where a running database is: `kubectl exec -n reposwarm reposwarm-postgres-0 -- psql -U temporal -c 'SHOW data_directory'`.
 
