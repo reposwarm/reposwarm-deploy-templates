@@ -74,7 +74,7 @@ kubectl delete pod -n reposwarm reposwarm-postgres-0
 
 `helm upgrade --reuse-values` without the value stops earlier, with an error that names `postgres.dataDir`: that flag does not take new defaults from the chart. A plain `helm upgrade`, and one with `--reset-then-reuse-values`, take the new default and meet the guard.
 
-The guard looks in the mount point for a `PG_VERSION` file or a `base` or `global` folder. It lets every other case start: a new volume (also one with `lost+found`), a database in the folder `postgres.dataDir` names, and the old path. It does not look at other folders: changing `postgres.dataDir` from one folder below the mount point to another still starts a new, empty database. To move to another folder on purpose, move the old database files out of the mount point first; if both places hold a database, the guard says so and stops.
+The guard looks in the mount point for a `PG_VERSION` file or a `base` or `global` folder. It lets every other case start: a new volume (also one with `lost+found`), a database in the folder `postgres.dataDir` names, and the old path. For that reason `postgres.dataDir` may not start with a folder named `PG_VERSION`, `base` or `global`; such a value stops the render. The guard does not look at other folders: changing `postgres.dataDir` from one folder below the mount point to another still starts a new, empty database. To move to another folder on purpose, move the old database files out of the mount point first; if both places hold a database, the guard says so and stops.
 
 To check where a running database is: `kubectl exec -n reposwarm reposwarm-postgres-0 -- psql -U temporal -c 'SHOW data_directory'`.
 

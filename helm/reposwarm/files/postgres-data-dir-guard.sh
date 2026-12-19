@@ -22,7 +22,7 @@ if [ "$data_dir" != "$mount" ] && holds_database "$mount"; then
   fi
   cat >&2 <<MESSAGE
 STOP: postgres.dataDir is $data_dir, but this volume already holds a
-database in $mount, where it was kept before postgres.dataDir existed.
+database in $mount, the place this chart used before postgres.dataDir existed.
 Postgres would not use it: it would start in $data_dir,
 $there.
 
