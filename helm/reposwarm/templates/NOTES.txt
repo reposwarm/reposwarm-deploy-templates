@@ -3,9 +3,10 @@ RepoSwarm has been deployed!
 
 UPGRADE: the in-cluster Postgres keeps its data in {{ .Values.postgres.dataDir }}.
 If this install was made before postgres.dataDir existed, its data is in
-/var/lib/postgresql/data, Postgres has just started on a new, empty database,
-and Temporal fails every call. Run the upgrade again with
---set postgres.dataDir=/var/lib/postgresql/data to get the old database back
+/var/lib/postgresql/data and the Postgres pod now refuses to start (see
+kubectl logs -n {{ .Values.global.namespace }} {{ include "reposwarm.fullname" . }}-postgres-0 -c data-dir-guard).
+To keep the old database, run the upgrade again with
+--set postgres.dataDir=/var/lib/postgresql/data, then delete that pod
 (chart README, "Upgrading an in-cluster Postgres"). Otherwise ignore this.
 {{- end }}
 

@@ -34,8 +34,8 @@ postgres:
   # /var/lib/postgresql/data; the data goes in a folder below it, because a new
   # ext4 volume has lost+found at its root and Postgres will not start there.
   # UPGRADE: an install made before this value has its data in the mount point.
-  # Set /var/lib/postgresql/data for it, or Postgres starts a new, empty
-  # database (see README, "Upgrading an in-cluster Postgres").
+  # Set /var/lib/postgresql/data for it, or the Postgres pod refuses to start
+  # (see README, "Upgrading an in-cluster Postgres").
   dataDir: /var/lib/postgresql/data/pgdata
   resources:
     limits:
