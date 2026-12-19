@@ -46,5 +46,12 @@ for bad in /tmp/pgdata /var/lib/postgresql /var/lib/postgresql/database ""; do
   fi
 done
 
+# `helm upgrade --reuse-values` gives an old install no value at all. That must
+# stop the render too, not pick a path for a database that may exist elsewhere.
+if helm template reposwarm helm/reposwarm --set postgres.dataDir=null >/dev/null 2>&1; then
+  echo "FAIL: the chart renders with no postgres.dataDir at all"
+  failed=1
+fi
+
 if [[ "$failed" -ne 0 ]]; then exit 1; fi
 echo "ok: the in-cluster Postgres keeps its data in a folder below the mount point"
