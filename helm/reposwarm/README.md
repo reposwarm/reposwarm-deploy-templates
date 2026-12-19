@@ -40,6 +40,7 @@ helm install reposwarm . \
 | Parameter | Description | Default |
 |-----------|-------------|---------|
 | `postgres.enabled` | Deploy in-cluster Postgres | `true` |
+| `postgres.dataDir` | Where the in-cluster Postgres keeps its data (`PGDATA`): the mount point `/var/lib/postgresql/data` or a folder below it. **An install made before this value must set `/var/lib/postgresql/data`, or its Postgres pod refuses to start**, see below | `/var/lib/postgresql/data/pgdata` |
 | `temporal.postgres.host` | External Postgres host (when `postgres.enabled=false`) | `""` |
 | `temporal.postgres.tls` | `true`: Temporal uses TLS to Postgres. Encrypted; the server certificate is not checked. Needed for RDS Postgres 15 and later, which by default refuses a connection without TLS. Leave `false` with the in-cluster Postgres, which has no TLS. Any value other than `true` or `false` stops the render | `false` |
 | `aws.region` | AWS region for DynamoDB | `us-east-1` |
@@ -49,6 +50,33 @@ helm install reposwarm . \
 | `secrets.anthropicApiKey` | Anthropic API key | `""` |
 | `worker.useBedrock` | Use Bedrock instead of Anthropic | `"false"` |
 | `ingress.enabled` | Enable Ingress resource | `false` |
+
+### Upgrading an in-cluster Postgres
+
+Read this before `helm upgrade` if your install uses the in-cluster Postgres (`postgres.enabled=true`, the default) and was made before `postgres.dataDir` existed. It does not concern an install with an external database (`postgres.enabled=false`, as the EKS template sets).
+
+Before, Postgres kept its data in the mount point of its volume, `/var/lib/postgresql/data`. That cannot start on a new ext4 block volume (the default of the AWS EBS CSI driver): the volume has a `lost+found` folder at its root, and Postgres refuses a data directory that is not empty. So the default is now a folder below the mount point, `/var/lib/postgresql/data/pgdata`.
+
+Your data is still in the mount point. With the new default, the Postgres pod **does not start**: its init container `data-dir-guard` finds the old database in the mount point, says so, and fails. The pod shows `Init:Error` or `Init:CrashLoopBackOff`, and `kubectl logs -n reposwarm reposwarm-postgres-0 -c data-dir-guard` prints what to set. Temporal has no database until you act, so no run can start. Nothing is deleted and nothing is written; the guard mounts the volume read-only. `helm upgrade` itself reports success unless you pass `--wait`.
+
+To keep your database, set the old path in your values file, or pass it on every upgrade. If you deploy with Argo CD, Flux or Terraform, set it there: those never show the note that `helm upgrade` prints.
+
+```bash
+helm upgrade reposwarm . --namespace reposwarm --reuse-values \
+  --set postgres.dataDir=/var/lib/postgresql/data
+```
+
+If you set it before the first upgrade, the Postgres pod restarts once, on the same data. If the pod is already stopped by the guard, run the same command and then delete the pod; a StatefulSet does not replace a pod that never became ready by itself:
+
+```bash
+kubectl delete pod -n reposwarm reposwarm-postgres-0
+```
+
+`helm upgrade --reuse-values` without the value stops earlier, with an error that names `postgres.dataDir`: that flag does not take new defaults from the chart. A plain `helm upgrade`, and one with `--reset-then-reuse-values`, take the new default and meet the guard.
+
+The guard looks in the mount point for a `PG_VERSION` file or a `base` or `global` folder. It lets every other case start: a new volume (also one with `lost+found`), a database in the folder `postgres.dataDir` names, and the old path. For that reason `postgres.dataDir` may not start with a folder named `PG_VERSION`, `base` or `global`; such a value stops the render. The guard does not look at other folders: changing `postgres.dataDir` from one folder below the mount point to another still starts a new, empty database. To move to another folder on purpose, move the old database files out of the mount point first; if both places hold a database, the guard says so and stops.
+
+To check where a running database is: `kubectl exec -n reposwarm reposwarm-postgres-0 -- psql -U temporal -c 'SHOW data_directory'`.
 
 ### IRSA (AWS EKS)
 

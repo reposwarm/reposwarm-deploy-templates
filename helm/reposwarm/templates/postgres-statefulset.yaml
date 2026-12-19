@@ -1,4 +1,17 @@
 {{- if .Values.postgres.enabled }}
+{{- $mountPath := "/var/lib/postgresql/data" }}
+{{- /* No value at all is what `helm upgrade --reuse-values` gives an install made before this value. */}}
+{{- $given := toString (default "" .Values.postgres.dataDir) }}
+{{- /* clean resolves "..", "//" and a trailing "/", so the check sees the real path. */}}
+{{- $dataDir := clean $given }}
+{{- if not (or (eq $dataDir $mountPath) (hasPrefix (printf "%s/" $mountPath) $dataDir)) }}
+{{- fail (printf "postgres.dataDir is '%s'. It must be %s (where an install made before this value keeps its data) or a folder below it; any other path is not on the volume" $given $mountPath) }}
+{{- end }}
+{{- /* The start guard reads these names in the mount point as an old database. */}}
+{{- $firstFolder := index (splitList "/" (trimPrefix (printf "%s/" $mountPath) $dataDir)) 0 }}
+{{- if has $firstFolder (list "PG_VERSION" "base" "global") }}
+{{- fail (printf "postgres.dataDir is '%s'. Its first folder below %s must not be named PG_VERSION, base or global: the start guard would take it for an old database and stop the pod" $given $mountPath) }}
+{{- end }}
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
@@ -20,6 +33,25 @@ spec:
         app.kubernetes.io/instance: {{ .Release.Name }}
         app.kubernetes.io/component: postgres
     spec:
+      initContainers:
+        # Stops the pod, and says why, when the volume already holds a database
+        # in the mount point and postgres.dataDir is another folder.
+        - name: data-dir-guard
+          image: "{{ .Values.postgres.image.repository }}:{{ .Values.postgres.image.tag }}"
+          command:
+            - sh
+            - -c
+            - |
+              {{- .Files.Get "files/postgres-data-dir-guard.sh" | nindent 14 }}
+            - data-dir-guard
+            - {{ $mountPath | quote }}
+            - {{ $dataDir | quote }}
+          resources:
+            {{- toYaml .Values.postgres.resources | nindent 12 }}
+          volumeMounts:
+            - name: postgres-data
+              mountPath: {{ $mountPath }}
+              readOnly: true
       containers:
         - name: postgres
           image: "{{ .Values.postgres.image.repository }}:{{ .Values.postgres.image.tag }}"
@@ -36,6 +68,10 @@ spec:
                   key: POSTGRES_PASSWORD
             - name: POSTGRES_DB
               value: {{ .Values.postgres.credentials.database | quote }}
+            # Not the mount point itself: a new ext4 volume has lost+found
+            # there, and initdb refuses a directory that is not empty.
+            - name: PGDATA
+              value: {{ $dataDir | quote }}
           resources:
             {{- toYaml .Values.postgres.resources | nindent 12 }}
           livenessProbe:
@@ -56,7 +92,7 @@ spec:
             periodSeconds: 5
           volumeMounts:
             - name: postgres-data
-              mountPath: /var/lib/postgresql/data
+              mountPath: {{ $mountPath }}
   volumeClaimTemplates:
     - metadata:
         name: postgres-data
