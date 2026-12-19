@@ -30,9 +30,10 @@ check() {
   fi
   for var in $tls_vars; do
     got=off
-    if grep -A1 "name: $var\$" <<<"$temporal" | grep -q 'value: "true"$'; then
+    # Anchored at the list dash, so a commented-out line does not count.
+    if grep -A1 "^ *- name: $var\$" <<<"$temporal" | grep -q '^ *value: "true"$'; then
       got=on
-    elif grep -q "name: $var\$" <<<"$temporal"; then
+    elif grep -q "^ *- name: $var\$" <<<"$temporal"; then
       got="set, but not to \"true\""
     fi
     if [[ "$got" != "$want" ]]; then
@@ -49,9 +50,25 @@ check on --set-string temporal.postgres.tls=true
 check off --set-string temporal.postgres.tls=false
 check on -f "$values_dir/bool-true.yaml"
 check off -f "$values_dir/bool-false.yaml"
-# Anything that is not true stays off.
+# No value is off: `helm upgrade --reuse-values` gives an older install none.
 check off --set temporal.postgres.tls=null
-check off --set-string temporal.postgres.tls=yes
+check off --set-string temporal.postgres.tls=
+
+# Any other value must stop the render. Left as "off", someone who wrote "yes"
+# would believe the link is encrypted when it is not.
+for odd in yes True 1; do
+  if helm template reposwarm helm/reposwarm \
+    --set-string "temporal.postgres.tls=$odd" >/dev/null 2>&1; then
+    echo "FAIL: the chart renders with temporal.postgres.tls='$odd', which is neither true nor false"
+    failed=1
+  fi
+done
+if helm template reposwarm helm/reposwarm \
+  --set temporal.postgres.tls.enabled=true >/dev/null 2>&1; then
+  echo "FAIL: the chart renders with temporal.postgres.tls as a map"
+  failed=1
+fi
+
 # The EKS template's shape: external RDS, TLS on.
 check on --set postgres.enabled=false \
   --set temporal.postgres.host=db.example.us-east-1.rds.amazonaws.com \
@@ -59,7 +76,7 @@ check on --set postgres.enabled=false \
 
 # The EKS template builds an RDS that wants TLS, so it must set the value.
 eks=terraform/aws-eks/helm.tf
-if ! grep -A1 'name  = "temporal.postgres.tls"' "$eks" | grep -q 'value = "true"'; then
+if ! grep -EA1 '^ +name += "temporal.postgres.tls"$' "$eks" | grep -Eq '^ +value += "true"$'; then
   echo "FAIL: $eks does not set temporal.postgres.tls to \"true\""
   failed=1
 fi
