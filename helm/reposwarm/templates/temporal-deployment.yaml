@@ -1,3 +1,9 @@
+{{- /* No value is off. Any value that is not true or false stops the render:
+     read as off, "yes" would leave the link without TLS and nobody would know. */}}
+{{- $postgresTls := toString (default false .Values.temporal.postgres.tls) }}
+{{- if not (has $postgresTls (list "true" "false")) }}
+{{- fail (printf "temporal.postgres.tls is '%s'. It must be true or false" $postgresTls) }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -38,6 +44,17 @@ spec:
                   key: TEMPORAL_POSTGRES_PASSWORD
             - name: POSTGRES_SEEDS
               value: {{ include "reposwarm.temporalPostgresHost" . | quote }}
+            {{- if eq $postgresTls "true" }}
+            # TLS to Postgres. The server certificate is not checked.
+            # Schema setup (auto-setup.sh -> temporal-sql-tool)
+            - name: POSTGRES_TLS_ENABLED
+              value: "true"
+            - name: POSTGRES_TLS_DISABLE_HOST_VERIFICATION
+              value: "true"
+            # Server persistence (config_template.yaml)
+            - name: SQL_TLS_ENABLED
+              value: "true"
+            {{- end }}
           resources:
             {{- toYaml .Values.temporal.resources | nindent 12 }}
           readinessProbe:

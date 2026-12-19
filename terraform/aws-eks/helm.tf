@@ -33,6 +33,12 @@ resource "helm_release" "reposwarm" {
       name  = "temporal.postgres.user"
       value = "temporal"
     },
+    # RDS Postgres 16 refuses a connection without TLS (rds.force_ssl).
+    # This turns TLS on; the server certificate is not checked.
+    {
+      name  = "temporal.postgres.tls"
+      value = "true"
+    },
     # Use external RDS — disable in-cluster postgres
     {
       name  = "postgres.enabled"

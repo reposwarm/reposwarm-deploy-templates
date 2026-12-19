@@ -48,7 +48,7 @@ kubectl get pods -n reposwarm
 
 - **VPC** with public/private subnets (EKS-tagged)
 - **EKS Cluster** (Kubernetes 1.37 by default) with a managed ARM64 node group (t4g.large, AL2023). The API endpoint is reachable only from `cluster_public_access_cidrs`.
-- **RDS Postgres** for Temporal (encrypted, backed up)
+- **RDS Postgres** for Temporal (encrypted, backed up). Temporal connects to it over TLS; the server certificate is not checked
 - **DynamoDB** table for RepoSwarm cache, keyed `repository_name` + `analysis_timestamp` (the same keys as AWS ECS, which the API and worker use)
 - **IRSA Roles** for API and Worker pods
 - **Helm Release** deploying all RepoSwarm services

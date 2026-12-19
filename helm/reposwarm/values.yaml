@@ -55,6 +55,11 @@ temporal:
     port: "5432"
     user: temporal
     password: temporal
+    # true: Temporal talks to Postgres over TLS. The link is encrypted, but the
+    # server certificate is not checked. Needed for RDS Postgres 15 and later,
+    # which by default refuses a connection without TLS. Leave false for the
+    # in-cluster Postgres, which has no TLS. Only true or false is accepted.
+    tls: false
   resources:
     limits:
       memory: 2Gi
